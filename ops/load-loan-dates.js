@@ -71,14 +71,13 @@ async function main() {
     if (!key) throw new Error(`STOP: column for ${c.label} not found`);
     let product = null;
     let version = null;
+    const live = [];
     for (const p of products) {
-      const v = await liveProductVersion(p._id).catch(() => null);
-      if (v && t(v.payslipLabel).toUpperCase() === c.label) { product = p; version = v; break; }
+      const r = await liveProductVersion(p._id).catch(() => null);
+      if (r && r.version) live.push({ product: p, version: r.version });
     }
-    if (!product) {
-      product = products.find((p) => c.name.test(p.name || ''));
-      version = product ? await liveProductVersion(product._id).catch(() => null) : null;
-    }
+    const hit = live.find((x) => t(x.version.payslipLabel).toUpperCase() === c.label) || live.find((x) => c.name.test(x.version.name || ''));
+    if (hit) ({ product, version } = hit);
     if (!product || !version) throw new Error(`STOP: no live product found for ${c.label}`);
     cols.push({ key, label: c.label, product, version });
     console.log(`${c.label.padEnd(10)} -> ${version.name} (${product.code}); waiting period ${version.reapplyCoolingMonths} months; top-up allowed: ${version.topUpAllowed ? 'yes' : 'no'}`);
