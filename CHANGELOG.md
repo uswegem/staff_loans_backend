@@ -1,5 +1,25 @@
 # Changelog
 
+## Unreleased – plainer wording
+
+Text only: status codes, message codes and stored data are unchanged, so applications in progress are unaffected. The earlier English of every changed message stays in the catalogue (`*_V1`), so notifications and flags stored before this change still show in Swahili.
+
+- The approval notice no longer mentions booking. It now says: "You will be told when the money is paid into your account."
+- Status labels:
+  - "With Credit Underwriting", "With the People and Culture Manager", "With the Head of People and Culture", "With People and Culture", "With the CEO".
+  - "Sent back for changes", "Approved: accept the new terms", "Declined by the applicant".
+  - "Waiting for disbursement", which also replaces the retired "Pending Booking".
+- Decision trails name the role at shared stages ("People and Culture Manager") instead of "People and Culture (P&C Manager)".
+- Affordability messages lead with what you can borrow. "Room" is now "available each month", and "Staff Loans loans" is now "loans in this system".
+- "OPS" in messages is now "Operations"; the route line ends "then disbursement (People and Culture or Operations)".
+- Credit Underwriting notifications: "You see the applicant's name, NIDA and phone number only" instead of "(limited details)".
+- Smaller wording fixes:
+  - "Ask another administrator to reset your sign-in code."
+  - "<ref> marked as disbursed." (was "Journey complete").
+  - Audit text names the reviewer a delegate acted for.
+- Role description and permission labels no longer say "Credit Analyst stage", "HR review" or "Head of P&C".
+- Swahili: "Mkurugenzi Mtendaji" for the CEO; "Uendeshaji" for Operations.
+
 ## Unreleased – one-off insurance; unused insurance on a top-up (D-117)
 
 - Insurance is one premium of `insuranceBps` of the loan amount, covering 12 months from disbursement, whatever the tenor (was pro-rata over the tenor). New calculator helpers `insurancePremium`, `wholeMonthsBetween`, `unusedInsurance` (synced to the web app).

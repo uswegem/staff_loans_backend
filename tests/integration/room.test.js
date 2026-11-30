@@ -61,14 +61,14 @@ describe('Room for a new loan (D-101)', () => {
     expect(view.deductions.lines[1]).toMatchObject({ label: 'Staff Loan', amount: 70000, productId: null });
     expect(view.quote.combined.available).toBe(LIMIT - 220000);
     await sign(neema, id);
-    expect((await Application.findById(id)).ruleFlags).toContain('The payslip shows a staff loan deduction that matches no product: Staff Loan, TZS 70,000. It is counted against Room; confirm it with Payroll.');
+    expect((await Application.findById(id)).ruleFlags).toContain('The payslip shows a staff loan deduction that matches no product: Staff Loan, TZS 70,000. It is counted against what the applicant can borrow; confirm it with Payroll.');
   });
 
   it('never goes below 0, and an instalment above Room fails affordability', async () => {
     const { view } = await draft({ lines: [PL_LINE(500000), VL_LINE(250000)] });
     expect(view.quote.combined).toMatchObject({ payslipDeductions: 750000, available: 0 });
     expect(view.quote).toMatchObject({ maxInstalment: 0, maxAmount: 0, pass: false });
-    expect(view.checks.checks.join()).toMatch(/is above your Room of TZS 0 a month/);
+    expect(view.checks.checks.join()).toMatch(/is more than the TZS 0 a month you have available/);
     expect(view.checks.canSubmit).toBe(false);
   });
 });
@@ -192,6 +192,6 @@ describe('the same Room everywhere (D-101)', () => {
     expect(later).toMatchObject({ ok: false, code: 'AFFORDABILITY_EXCEEDED', combined: { slasNotOnPayslip: 400000, available: 18750 } });
     const hr = await decide(await signIn('LFB0051'), id, { action: 'approve', hrChecks: HR_OK });
     expect(hr.body.code).toBe('AFFORDABILITY_EXCEEDED');
-    expect(hr.body.message).toBe('This application cannot be approved now. The instalment of TZS 86,100 no longer fits Room: 50% of Net Pay is TZS 668,750, less TZS 250,000 of staff loan deductions on the payslip and TZS 400,000 of Staff Loans loans not yet on it, leaving TZS 18,750. Return or reject it.');
+    expect(hr.body.message).toBe('This application cannot be approved now. The instalment of TZS 86,100 is now more than the TZS 18,750 a month available: 50% of Net Pay is TZS 668,750, less TZS 250,000 of staff loan deductions on the payslip and TZS 400,000 of loans in this system not yet on it. Return or reject it.');
   });
 });

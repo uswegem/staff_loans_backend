@@ -73,7 +73,7 @@ describe('OPS confirms disbursement (FR-20 to FR-22)', () => {
     expect((await ops.post(`/disbursements/${id}/confirm`, { date: today, transactionRef: '', comment: 'Done.' })).status).toBe(400);
     const ok = await ops.post(`/disbursements/${id}/confirm`, { date: today, transactionRef: 'FT26294AB12', comment: 'Loan disbursed to staff account.' });
     expect(ok.status).toBe(200);
-    expect(ok.body.message).toMatch(/disbursed\. Journey complete\./);
+    expect(ok.body.message).toMatch(/marked as disbursed\./);
     const a = await Application.findById(id);
     expect(a).toMatchObject({ status: 'disbursed', scheduleBasis: 'disbursement', disbursement: { transactionRef: 'FT26294AB12', comment: 'Loan disbursed to staff account.' } });
     expect(String(a.disbursement.confirmedBy)).toBe(String(await userId('LFB0318')));
@@ -124,13 +124,13 @@ describe('OPS confirms disbursement (FR-20 to FR-22)', () => {
 
     await Decision.create({ applicationId: id, cycle: 1, stage: 'ceo', action: 'approve', actorId: await userId('LFB0002'), onBehalfOfId: halimaId, at: new Date() });
     const list = await ops.get('/disbursements');
-    expect(list.body.data.items[0].blockedReason).toBe('This loan was approved on your behalf. Another People and Culture or OPS officer marks it as disbursed.');
+    expect(list.body.data.items[0].blockedReason).toBe('This loan was approved on your behalf. Another People and Culture or Operations officer marks it as disbursed.');
     expect((await ops.post(`/disbursements/${id}/confirm`, { date: localDay(), transactionRef: 'FTTEST001', comment: 'Disbursed.' })).body.code).toBe('SOD_DISBURSE');
 
     await Application.updateOne({ _id: id }, { $set: { applicantUserId: halimaId } });
     const res = await ops.post(`/disbursements/${id}/confirm`, { date: localDay(), transactionRef: 'FTTEST001', comment: 'Disbursed.' });
     expect(res.status).toBe(403);
-    expect(res.body.message).toBe('This is your own loan. Another People and Culture or OPS officer marks it as disbursed.');
+    expect(res.body.message).toBe('This is your own loan. Another People and Culture or Operations officer marks it as disbursed.');
   });
 
   it('only disb.confirm (OPS and People and Culture) reaches the queue', async () => {

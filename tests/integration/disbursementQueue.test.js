@@ -33,7 +33,7 @@ beforeEach(async () => {
 
 const DAY = 24 * 3600 * 1000;
 const TERMS = { amount: 4500000, tenor: 36, purpose: 'Home furniture and appliances' };
-const OTHER = 'Another People and Culture or OPS officer marks it as disbursed.';
+const OTHER = 'Another People and Culture or Operations officer marks it as disbursed.';
 const userId = async (staffNo) => (await User.findOne({ staffNo }))._id;
 const binary = (r) => r.buffer(true).parse((res, cb) => {
   const chunks = [];
@@ -67,7 +67,7 @@ describe('one Disbursement queue (D-112)', () => {
     expect(sodConflicts(perms('pc_manager'))).toEqual([]);
     expect(sodConflicts(['review.ceo', 'disb.confirm']).map((r) => r.id)).toContain('sod2');
     expect(sodConflicts(['review.credit', 'disb.confirm']).map((r) => r.id)).toContain('sod2');
-    expect(describeRoute(Object.values(ROUTES)[0])).toMatch(/then Disbursement \(People and Culture or OPS\)$/);
+    expect(describeRoute(Object.values(ROUTES)[0])).toMatch(/then disbursement \(People and Culture or Operations\)$/);
   });
 
   it('final approval goes straight to Pending Disbursement; everyone with disb.confirm is told; two tabs; no booking', async () => {

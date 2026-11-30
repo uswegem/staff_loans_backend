@@ -62,7 +62,7 @@ describe('People and Culture stage (D-103)', () => {
     const d = await Decision.findOne({ applicationId: id, stage: 'pc' }).lean();
     expect(d.details.permission).toBe('review.pcm');
     const h = (await api(grace.token).get(`/review/${id}`)).body.data.history.find((x) => x.stage === 'pc');
-    expect(h).toMatchObject({ stageLabel: 'People and Culture (P&C Manager)', by: 'Upendo Massawe' });
+    expect(h).toMatchObject({ stageLabel: 'People and Culture Manager', by: 'Upendo Massawe' });
   });
 
   it('management: the Head of P&C may decide; the P&C Manager then cannot', async () => {

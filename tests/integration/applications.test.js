@@ -136,7 +136,7 @@ describe('live checks (BR-03 to BR-06, BR-14, BR-15)', () => {
   it.each([
     [{ amount: 400000, tenor: 12 }, 'The minimum for Personal Loan is TZS 500,000.'],
     [{ amount: 2000000, tenor: 72 }, 'Choose a tenor between 6 and 60 months.'],
-    [{ amount: 14000000, tenor: 6 }, 'The instalment of TZS 2,374,400 is above your Room of TZS 668,750 a month: 50% of Net Pay is TZS 668,750, less TZS 0 of staff loan deductions on your payslip and TZS 0 of Staff Loans loans not yet on it. Borrow up to TZS 3,942,000 over 6 months, or up to TZS 34,588,000 over 60 months.'],
+    [{ amount: 14000000, tenor: 6 }, 'You can borrow up to TZS 3,942,000 over 6 months, or up to TZS 34,588,000 over 60 months. An instalment of TZS 2,374,400 is more than the TZS 668,750 a month you have available: 50% of your Net Pay is TZS 668,750, less TZS 0 of staff loan deductions on your payslip and TZS 0 of loans in this system not yet on it.'],
   ])('%j → %s', async (terms, message) => {
     const neema = await signIn('LFB0412');
     const { res } = await draft(neema, PL(), { ...terms, purpose: 'Test' });
@@ -176,7 +176,7 @@ describe('live checks (BR-03 to BR-06, BR-14, BR-15)', () => {
     expect(res.body.data.checks.canSubmit).toBe(true);
     const over = await api(neema.token).patch(`/applications/${res.body.data.id}`, { amount: 6000000 });
     expect(over.body.data.checks.canSubmit).toBe(false);
-    expect(over.body.data.checks.checks).toContainEqual(expect.stringMatching(/is above your Room of TZS 168,750 a month: 50% of Net Pay is TZS 668,750, less TZS 0 of staff loan deductions on your payslip and TZS 500,000 of Staff Loans loans not yet on it/));
+    expect(over.body.data.checks.checks).toContainEqual(expect.stringMatching(/is more than the TZS 168,750 a month you have available: 50% of your Net Pay is TZS 668,750, less TZS 0 of staff loan deductions on your payslip and TZS 500,000 of loans in this system not yet on it/));
   });
 
   it("a top-up leaves out the payslip line topped up, links the product's Staff Loans loan and charges 0.5% (BR-09, D-101)", async () => {
@@ -368,7 +368,7 @@ describe('sign agreement and submit (FR-10, FR-34 to FR-37)', () => {
     const preview = await api(neema.token).get(`/applications/${id}/agreement/preview`);
     const res = await signAndSubmit(neema, id);
     expect(res.status).toBe(200);
-    expect(res.body.data).toMatchObject({ status: 'pending_credit', statusLabel: 'Pending Credit Underwriting', currentStage: 'credit', cycle: 1 });
+    expect(res.body.data).toMatchObject({ status: 'pending_credit', statusLabel: 'With Credit Underwriting', currentStage: 'credit', cycle: 1 });
     expect(res.body.data.route.stages).toEqual(['credit', 'pc', 'ceo']);
 
     const a = await Application.findById(id);
@@ -403,7 +403,7 @@ describe('sign agreement and submit (FR-10, FR-34 to FR-37)', () => {
     await signAndSubmit(neema, id);
     const juma = await User.findOne({ staffNo: 'LFB0233' });
     const n = await Notification.findOne({ userId: juma._id, type: 'application.stage' });
-    expect(n.text).toMatch(/from Neema Mushi is waiting for your Credit Underwriting review \(limited details\)$/);
+    expect(n.text).toMatch(/from Neema Mushi is waiting for your Credit Underwriting review. You see the applicant's name, NIDA and phone number only$/);
     expect(n.text).not.toMatch(/4,500,000|Personal Loan/);
     const me = await User.findOne({ staffNo: 'LFB0412' });
     expect(await Notification.countDocuments({ userId: me._id, type: 'application.submitted' })).toBe(1);
@@ -431,9 +431,9 @@ describe('sign agreement and submit (FR-10, FR-34 to FR-37)', () => {
 
 describe('routes chosen at submission (BRD 7.3, D-03)', () => {
   it.each([
-    ['LFB0067', 'mgmt', ['credit', 'pc', 'ceo'], ' (limited details)'],
-    ['LFB0002', 'ceo', ['credit', 'hr'], ' (limited details)'],
-    ['LFB0051', 'hrhead', ['credit', 'pc', 'ceo'], ' (limited details)'],
+    ['LFB0067', 'mgmt', ['credit', 'pc', 'ceo'], ". You see the applicant's name, NIDA and phone number only"],
+    ['LFB0002', 'ceo', ['credit', 'hr'], ". You see the applicant's name, NIDA and phone number only"],
+    ['LFB0051', 'hrhead', ['credit', 'pc', 'ceo'], ". You see the applicant's name, NIDA and phone number only"],
   ])('%s goes on the %s route', async (staffNo, route, stages, suffix) => {
     const person = await signIn(staffNo);
     const { id } = await draft(person, PL(), { amount: 5000000, tenor: 24, purpose: 'Family needs', repaymentMethod: 'payroll' });

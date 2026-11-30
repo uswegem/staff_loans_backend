@@ -227,7 +227,7 @@ function loanChecks(input, version, staff, q, settings = {}) {
   if (lastDue && staff.contractEndDate && lastDue > day(staff.contractEndDate)) out.push('The loan must be repaid before your contract ends. Shorten the tenor.');
   if (input.payslip && amount && tenor && !q.pass) {
     const c = q.combined;
-    out.push(`The instalment of ${tzs(q.instalment)} is above your Room of ${tzs(c.available)} a month: ${q.rates.affordabilityBps / 100}% of Net Pay is ${tzs(c.cap)}, less ${tzs(c.payslipDeductions)} of staff loan deductions on your payslip and ${tzs(c.slasNotOnPayslip)} of Staff Loans loans not yet on it. Borrow up to ${tzs(q.maxAmountAtTenor)} over ${tenor} months, or up to ${tzs(q.maxAmount)} over ${q.maxTenor} months.`);
+    out.push(`You can borrow up to ${tzs(q.maxAmountAtTenor)} over ${tenor} months, or up to ${tzs(q.maxAmount)} over ${q.maxTenor} months. An instalment of ${tzs(q.instalment)} is more than the ${tzs(c.available)} a month you have available: ${q.rates.affordabilityBps / 100}% of your Net Pay is ${tzs(c.cap)}, less ${tzs(c.payslipDeductions)} of staff loan deductions on your payslip and ${tzs(c.slasNotOnPayslip)} of loans in this system not yet on it.`);
   }
   return out;
 }
@@ -261,7 +261,7 @@ function evaluate(ctx, input) {
   const flags = elig.onProbation ? ['Applied during probation: check the reason they gave.'] : [];
   // No salary record to compare the payslip with (D-100): HR confirm Basic Pay from the payslip.
   // D-101: a staff loan line that matches no product still counts against Room; reviewers are told.
-  ded.unmatched.forEach((l) => flags.push(`The payslip shows a staff loan deduction that matches no product: ${l.label}, ${tzs(l.amount)}. It is counted against Room; confirm it with Payroll.`));
+  ded.unmatched.forEach((l) => flags.push(`The payslip shows a staff loan deduction that matches no product: ${l.label}, ${tzs(l.amount)}. It is counted against what the applicant can borrow; confirm it with Payroll.`));
   // A linked SLAS loan's instalment should be the payslip line topped up.
   if (ded.topUpLoan && ded.topUpLine >= 0 && ded.lines[ded.topUpLine].amount !== ded.topUpLoan.instalment) {
     const line = ded.lines[ded.topUpLine];

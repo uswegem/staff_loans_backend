@@ -19,7 +19,7 @@ const DEFAULT_ROLES = Object.freeze([
     code: 'credit_manager',
     name: 'Credit Manager',
     system: true,
-    description: 'Credit Underwriting, like the Credit Analyst: credit bureau check; sees the applicant\'s name, NIDA and mobile only.',
+    description: 'Credit Underwriting, as the Credit Analyst does: credit bureau check; sees the applicant\'s name, NIDA and mobile only.',
     permissions: ['review.credit', 'review.delegate', 'reports.view', 'reports.export'],
   },
   {
@@ -33,7 +33,7 @@ const DEFAULT_ROLES = Object.freeze([
     code: 'head_pc',
     name: 'Head of People and Culture',
     system: true,
-    description: 'HR review for all staff; maintains staff records.',
+    description: 'Reviews applications for all staff at People and Culture; maintains staff records.',
     permissions: ['review.hr', 'review.delegate', 'delegation.ceoCover', 'disb.confirm', 'staff.view', 'staff.manage', 'staff.verifyDob', 'reports.view', 'reports.export'],
   },
   { code: 'ceo', name: 'CEO', system: true, description: 'Final approval.', permissions: ['review.ceo', 'review.delegate', 'reports.view', 'reports.export'] },

@@ -15,7 +15,7 @@ const STAGES = Object.freeze({
   // D-113: Credit Underwriting (Credit Analyst, Credit Manager, Head of Credit).
   credit: { key: 'credit', label: 'Credit Underwriting', permissions: ['review.credit'], status: 'pending_credit', target: 'stage' },
   pcm: { key: 'pcm', label: 'People and Culture Manager', permissions: ['review.pcm'], status: 'pending_pcm', target: 'stage' },
-  hr: { key: 'hr', label: 'Head of People and Culture', short: 'Head of HR', permissions: ['review.hr'], status: 'pending_hr', target: 'stage' },
+  hr: { key: 'hr', label: 'Head of People and Culture', short: 'Head of People and Culture', permissions: ['review.hr'], status: 'pending_hr', target: 'stage' },
   pc: { key: 'pc', label: 'People and Culture', permissions: ['review.hr', 'review.pcm'], status: 'pending_pc', target: 'stage' },
   ceo: { key: 'ceo', label: 'CEO', permissions: ['review.ceo'], status: 'pending_ceo', target: 'ceo' },
 });
@@ -23,8 +23,8 @@ const STAGES = Object.freeze({
 /** The stages where People and Culture confirm the staff record (employment, category, pay). */
 const PC_STAGES = Object.freeze(['pc', 'hr', 'pcm']);
 
-/** Who acts with each review permission, for labels ("People and Culture (P&C Manager)"). */
-const PERMISSION_ROLE = Object.freeze({ 'review.credit': 'Credit Underwriting', 'review.pcm': 'P&C Manager', 'review.hr': 'Head of P&C', 'review.ceo': 'CEO' });
+/** Who acts with each review permission, for labels ("People and Culture Manager"). */
+const PERMISSION_ROLE = Object.freeze({ 'review.credit': 'Credit Underwriting', 'review.pcm': 'People and Culture Manager', 'review.hr': 'Head of People and Culture', 'review.ceo': 'CEO' });
 
 const ROUTES = Object.freeze({
   nonmgmt: { key: 'nonmgmt', label: 'Non-management staff', stages: ['credit', 'pc', 'ceo'], limitedCredit: false },
@@ -45,6 +45,6 @@ function routeFor(permissions, staff) {
 }
 
 // D-112: after the last approval the loan goes to Disbursement (People and Culture book, OPS disburse).
-const describeRoute = (route) => `${route.stages.map((s) => STAGES[s].short || STAGES[s].label).join(', then ')}, then Disbursement (People and Culture or OPS)`;
+const describeRoute = (route) => `${route.stages.map((s) => STAGES[s].short || STAGES[s].label).join(', then ')}, then disbursement (People and Culture or Operations)`;
 
 module.exports = { STAGES, ROUTES, PC_STAGES, PERMISSION_ROLE, routeFor, describeRoute, stageAccepts };
