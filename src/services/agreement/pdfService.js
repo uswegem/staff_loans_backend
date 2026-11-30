@@ -18,13 +18,16 @@ const { localDay } = require('../../utils/dates');
 
 const plain = (parts) => parts.map((p) => p.text).join('');
 
+const { coverText } = require('../review/coverText');
+
 /** D-109: the words the PDF adds, in the agreement's language. */
 const PDF_TEXT = {
   sw: {
     agreement: 'Mkataba', application: 'Maombi', header: 'Mkataba wa Mkopo wa Mwajiriwa', scheduleHeader: 'Jedwali la Marejesho',
     signatures: 'Sahihi na ushahidi wa kukubali', forBank: 'Kwa niaba ya Benki', employee: 'Mwajiriwa',
     awaiting: 'Inasubiri idhini ya mwisho ya Benki. Idhini zitakazorekodiwa kwenye Mfumo zitasimama kama saini ya Benki.',
-    approvedBy: (a) => `${a.name}${a.title ? `, ${a.title}` : ''}${a.onBehalfOf ? ` (kwa niaba ya ${a.onBehalfOf})` : ''}: ${a.stage}, ${a.when}`,
+    // D-116: a CEO cover decision names the officer who set the cover.
+    approvedBy: (a) => `${a.cover ? coverText(a.name, a.cover, 'sw') : `${a.name}${a.title ? `, ${a.title}` : ''}${a.onBehalfOf ? ` (kwa niaba ya ${a.onBehalfOf})` : ''}`}: ${a.stage}, ${a.when}`,
     name: 'Jina', staffNo: 'Namba ya mfanyakazi', signedAt: 'Saini ya kielektroniki', ip: 'Anwani ya IP',
     record: 'Kumbukumbu za mkataba', number: 'Namba ya mkataba', template: 'Toleo la mkataba', fingerprint: 'Alama ya maandishi (SHA-256)', inForce: 'Unaanza kutumika',
     verify: 'Mkataba huu ulisainiwa kielektroniki katika Mfumo wa Mikopo ya Wafanyakazi. Uhalali wa maandishi yake unathibitishwa kwa kukokotoa upya alama ya SHA-256 iliyo hapo juu kutoka kwenye nakala iliyohifadhiwa katika Mfumo.',
@@ -42,7 +45,7 @@ const PDF_TEXT = {
     agreement: 'Agreement', application: 'Application', header: 'Staff Loan Agreement', scheduleHeader: 'Repayment Schedule',
     signatures: 'Signatures and acceptance', forBank: 'For the Bank', employee: 'The Employee',
     awaiting: "Awaiting the Bank's final approval. The approvals recorded in the System stand as the Bank's signature.",
-    approvedBy: (a) => `${a.name}${a.title ? `, ${a.title}` : ''}${a.onBehalfOf ? ` (on behalf of ${a.onBehalfOf})` : ''}: ${a.stage}, ${a.when}`,
+    approvedBy: (a) => `${a.cover ? coverText(a.name, a.cover) : `${a.name}${a.title ? `, ${a.title}` : ''}${a.onBehalfOf ? ` (on behalf of ${a.onBehalfOf})` : ''}`}: ${a.stage}, ${a.when}`,
     name: 'Name', staffNo: 'Staff number', signedAt: 'Electronic signature', ip: 'IP address',
     record: 'Agreement record', number: 'Agreement number', template: 'Template version', fingerprint: 'Text fingerprint (SHA-256)', inForce: 'In force from',
     verify: 'This Agreement was signed electronically in the Staff Loans System. Its text can be verified by recomputing the SHA-256 fingerprint above from the copy held in the System.',

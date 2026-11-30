@@ -25,7 +25,7 @@ const dataProtection = require('../consent/dataProtection');
 const fileStore = require('../files/fileStore');
 const workflow = require('../workflow/workflowService');
 const { capCheck } = require('../applications/capCheck');
-const { namesOf, stageName, decisionStage, fullName } = require('./reviewView');
+const { namesOf, stageName, decisionStage, fullName, coverText } = require('./reviewView');
 const { STAGES, PC_STAGES } = require('../workflow/routes');
 const { validApprovals, returnTargets, STAGE_ACTIONS } = require('./approvals');
 const { withTransaction } = require('../../config/db');
@@ -48,8 +48,8 @@ async function approvalsFor(app, extra, session) {
   // D-113: Credit Underwriting recommends; the agreement lists the approvals of the deciding stages.
   const rows = validApprovals(history, app.stages || []).filter((d) => d.action === 'approve');
   const all = [...rows.map((d) => ({ actorId: d.actorId, onBehalfOfId: d.onBehalfOfId, stage: d.stage, details: d.details, at: d.at })), ...(extra ? [extra] : [])];
-  const names = await namesOf(all.flatMap((a) => [a.actorId, a.onBehalfOfId]));
-  return all.map((a) => ({ name: names.get(String(a.actorId))?.name, title: names.get(String(a.actorId))?.title, stage: decisionStage(a), at: a.at, onBehalfOf: a.onBehalfOfId ? names.get(String(a.onBehalfOfId))?.name : undefined }));
+  const names = await namesOf(all.flatMap((a) => [a.actorId, a.onBehalfOfId, a.details?.cover?.setBy]));
+  return all.map((a) => ({ name: names.get(String(a.actorId))?.name, title: names.get(String(a.actorId))?.title, stage: decisionStage(a), at: a.at, onBehalfOf: a.onBehalfOfId ? names.get(String(a.onBehalfOfId))?.name : undefined, cover: a.details?.cover ? names.get(String(a.details.cover.setBy))?.name || '—' : undefined }));
 }
 
 /** The in-force PDF: the accepted text, the acceptance evidence and the employer's approvals. */
@@ -147,6 +147,10 @@ async function decide(req, app, body) {
   const actor = await workflow.canAct(req.auth.user._id, app);
   if (!actor) {
     if (String(app.applicantUserId) === String(req.auth.user._id)) throw forbidden('You cannot review your own application.', 'SELF_REVIEW');
+    // D-116: a CEO cover delegate who decided on this loan earlier in the cycle.
+    const cover = app.currentStage === 'ceo' && (await workflow.reviewContext(req.auth)).cover;
+    const earlier = cover && (await workflow.decidedEarlierInCycle(app, [req.auth.user._id])).get(String(req.auth.user._id));
+    if (earlier) throw forbidden(`You decided on this loan at ${stageName(earlier)}. Another approver must decide at the CEO stage.`, 'COVER_DECIDED_EARLIER');
     if ((await workflow.otherStageApprovers(app)).includes(String(req.auth.user._id))) {
       throw forbidden('You approved an earlier stage of this application, so another person must decide this stage.', 'SEPARATE_STAGES');
     }
@@ -259,7 +263,7 @@ async function decide(req, app, body) {
     if (!fresh) throw conflict('Someone else has just decided on this application. Reload it.', 'STATE_CHANGED');
 
     await Decision.create(
-      [{ applicationId: app._id, cycle: app.cycle, stage, action, actorId: req.auth.user._id, onBehalfOfId: actor.onBehalfOf || undefined, comment: storedComment, details: { permission: actor.permission, returnTo: action === 'return' ? returnTo : undefined, crb: set['crb.outcome'] ? { outcome: set['crb.outcome'] } : undefined, hrChecks: set.hrChecks, recommended: recommended ? { amount: recommended.amount, tenor: recommended.tenor } : undefined, againstRecommendation: againstRecommendation || undefined }, at: now, ip: req.ip }],
+      [{ applicationId: app._id, cycle: app.cycle, stage, action, actorId: req.auth.user._id, onBehalfOfId: actor.onBehalfOf || undefined, comment: storedComment, details: { permission: actor.permission, returnTo: action === 'return' ? returnTo : undefined, crb: set['crb.outcome'] ? { outcome: set['crb.outcome'] } : undefined, hrChecks: set.hrChecks, recommended: recommended ? { amount: recommended.amount, tenor: recommended.tenor } : undefined, againstRecommendation: againstRecommendation || undefined, cover: actor.cover ? { delegationId: actor.cover.delegationId, setBy: actor.cover.setBy } : undefined }, at: now, ip: req.ip }],
       { session }
     );
 
@@ -325,6 +329,20 @@ async function decide(req, app, body) {
       outcome = 'approved';
     }
 
+    // D-116: a CEO cover decision reads "<name>, on behalf of the CEO (cover set by <officer>)",
+    // and the CEO is told of each decision made on his behalf.
+    let behalf = actor.onBehalfOf ? ' on behalf of the stage holder' : '';
+    if (actor.cover) {
+      const n = await namesOf([req.auth.user._id, actor.cover.setBy].filter(Boolean));
+      behalf = `: ${coverText(n.get(String(req.auth.user._id))?.name, n.get(String(actor.cover.setBy))?.name)}`;
+      const who = n.get(String(req.auth.user._id))?.name;
+      const text = {
+        approve: `${app.ref} was approved on your behalf by ${who} (CEO cover).`,
+        return: `${app.ref} was returned on your behalf by ${who} (CEO cover).`,
+        reject: `${app.ref} was rejected on your behalf by ${who} (CEO cover).`,
+      }[action];
+      await notify.notifyUsers([actor.onBehalfOf], { type: 'delegation.cover_decision', text, href: `/review/${app._id}`, entity: 'Application', entityId: String(app._id) }, { session });
+    }
     const against = againstRecommendation ? " against Credit's recommendation" : '';
     await audit.record(
       {
@@ -333,7 +351,7 @@ async function decide(req, app, body) {
         action: recommends ? 'application.recommended' : `review.${action}`,
         description: recommends
           ? `${app.ref} recommended for ${action === 'recommend_approval' ? 'approval' : 'rejection'} by Credit Underwriting${comment ? `: ${comment}` : ''}${actor.onBehalfOf ? ' (on behalf of the stage holder)' : ''}`
-          : `${app.ref} ${action === 'approve' ? `approved by ${stageName(stage)}${outcome === 'approved' ? ' (final; agreement in force)' : outcome === 'revised' ? ' (final; revised terms to accept)' : ''}` : action === 'return' ? `returned by ${stageName(stage)} to ${returnTo === 'applicant' ? 'the applicant' : stageName(returnTo)}: ${storedComment}` : `rejected by ${stageName(stage)}`}${against}${actor.onBehalfOf ? ' on behalf of the stage holder' : ''}`,
+          : `${app.ref} ${action === 'approve' ? `approved by ${stageName(stage)}${outcome === 'approved' ? ' (final; agreement in force)' : outcome === 'revised' ? ' (final; revised terms to accept)' : ''}` : action === 'return' ? `returned by ${stageName(stage)} to ${returnTo === 'applicant' ? 'the applicant' : stageName(returnTo)}: ${storedComment}` : `rejected by ${stageName(stage)}`}${against}${behalf}`,
         entity: 'Application',
         entityId: String(app._id),
         appRef: app.ref,

@@ -38,7 +38,7 @@ const agreementSchema = new Schema(
     pdfSha256: String,
     // At final approval: the same text with the approvers who signed for the employer (FR-36).
     inForcePdfFileId: { type: Schema.Types.ObjectId, ref: 'StoredFile' },
-    approvals: { type: [{ name: String, title: String, stage: String, at: Date, onBehalfOf: String, _id: false }], default: [] },
+    approvals: { type: [{ name: String, title: String, stage: String, at: Date, onBehalfOf: String, cover: String, _id: false }], default: [] }, // cover: who set a CEO cover (D-116)
     acceptance: {
       userId: { type: Schema.Types.ObjectId, ref: 'User' },
       staffNo: String,

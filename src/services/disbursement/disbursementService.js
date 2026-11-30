@@ -24,6 +24,7 @@ const calc = require('../calc/loanCalculator');
 const rules = require('../applications/rules');
 const { capCheck } = require('../applications/capCheck');
 const { fullName, namesOf } = require('../review/reviewView');
+const { coverText } = require('../review/coverText');
 const { withTransaction } = require('../../config/db');
 const { localDay, localMidnight } = require('../../utils/dates');
 const { STATUS, APPROVED_LOAN } = require('../../constants/statuses');
@@ -292,7 +293,7 @@ async function summary(req, id) {
   ]);
   const language = ag?.language || (ag?.templateId ? (await AgreementTemplate.findById(ag.templateId).select('language').lean())?.language : null) || 'sw';
   const tr = (x) => (language === 'sw' ? translate(x, 'sw') : x);
-  const names = await namesOf([...decisions.flatMap((d) => [d.actorId, d.onBehalfOfId]), app.booking?.bookedBy, app.disbursement?.confirmedBy, req.auth.user._id].filter(Boolean));
+  const names = await namesOf([...decisions.flatMap((d) => [d.actorId, d.onBehalfOfId, d.details?.cover?.setBy]), app.booking?.bookedBy, app.disbursement?.confirmedBy, req.auth.user._id].filter(Boolean));
   const nameOf = (uid) => names.get(String(uid))?.name || null;
   const finalApproval = [...decisions].reverse().find((d) => d.action === 'approve');
   const terms = ag?.terms || {};
@@ -327,7 +328,7 @@ async function summary(req, id) {
       payslipLabel: version?.payslipLabel || null,
     },
     topUp: app.topUp?.on ? { clears: [app.topUp.loanRef, app.topUp.payslipLine?.label].filter(Boolean).join(', ') || null, settlement, fees, net: amount != null ? amount - fees - (settlement || 0) : null } : null,
-    approvals: decisions.map((d) => ({ stage: tr(decisionStage(d) || stageName(d.stage)), name: nameOf(d.actorId), action: d.action, against: !!d.details?.againstRecommendation, at: d.at })),
+    approvals: decisions.map((d) => ({ stage: tr(decisionStage(d) || stageName(d.stage)), name: d.details?.cover ? coverText(nameOf(d.actorId), nameOf(d.details.cover.setBy), language) : nameOf(d.actorId), action: d.action, against: !!d.details?.againstRecommendation, at: d.at })),
     booking: app.booking?.loanAccountNumber ? { loanAccountNumber: app.booking.loanAccountNumber, date: app.booking.date, by: nameOf(app.booking.bookedBy), note: app.booking.note } : null,
     disbursement: app.disbursement?.date ? { date: app.disbursement.date, transactionRef: app.disbursement.transactionRef, comment: app.disbursement.comment, by: nameOf(app.disbursement.confirmedBy) } : null,
     generatedBy: nameOf(req.auth.user._id) || req.auth.user.staffNo,

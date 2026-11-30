@@ -47,7 +47,14 @@ const crbUpload = multer({
  * /delegations/candidates:
  *   get: { tags: [Review], summary: "Colleagues who can be chosen as a delegate", security: [{ bearer: [] }], responses: { 200: { description: People } } }
  * /delegations/{id}/end:
- *   post: { tags: [Review], summary: "End a delegation early", security: [{ bearer: [] }], responses: { 200: { description: Ended } } }
+ *   post: { tags: [Review], summary: "End a delegation early (the CEO also ends a CEO cover here, D-116)", security: [{ bearer: [] }], responses: { 200: { description: Ended } } }
+ * /delegations/ceo-cover:
+ *   get: { tags: [Review], summary: "CEO covers, current and past (last 50) (D-116; delegation.ceoCover)", security: [{ bearer: [] }], responses: { 200: { description: "{ current, scheduled, items }" } } }
+ *   post: { tags: [Review], summary: "Set a CEO cover (D-116; delegation.ceoCover): { delegateUserId, from, until, reason (5-300) }. A member of management (not the CEO or yourself, nothing SoD forbids with review.ceo) approves at the CEO stage on the CEO's behalf, without pay details, for up to 30 days from today or later. One cover at a time; none over a delegation the CEO set himself. Audited delegation.ceo_cover_create; the delegate and the CEO are notified.", security: [{ bearer: [] }], responses: { 201: { description: Cover }, 400: { description: "Dates, more than 30 days (COVER_TOO_LONG), delegate not eligible (NOT_ELIGIBLE)" }, 403: { description: No delegation.ceoCover }, 409: { description: "OVERLAP, SOD_CONFLICT, NO_CEO, MANY_CEOS" } } }
+ * /delegations/ceo-cover/candidates:
+ *   get: { tags: [Review], summary: "Members of management who can be the CEO's cover: name, staff number, title (D-116)", security: [{ bearer: [] }], responses: { 200: { description: People } } }
+ * /delegations/ceo-cover/{id}/end:
+ *   post: { tags: [Review], summary: "End a CEO cover early: People and Culture (delegation.ceoCover) or the CEO (D-116); audited delegation.ceo_cover_end", security: [{ bearer: [] }], responses: { 200: { description: Ended }, 403: { description: Not allowed }, 409: { description: Already ended } } }
  */
 router.get('/queue', validate({ query: Joi.object({ tab: Joi.string().valid('waiting', 'overdue', 'handled').default('waiting') }) }), asyncHandler(ReviewController.queue));
 router.get('/review/:id', validate(idParams), asyncHandler(ReviewController.get));
@@ -86,6 +93,26 @@ router.post(
   validate({ ...idParams, body: Joi.object({ reason: Joi.string().trim().min(3).max(500).required().messages({ 'any.required': 'Say why you decline the revised terms.', 'string.empty': 'Say why you decline the revised terms.' }) }) }),
   asyncHandler(ReviewController.declineRevised)
 );
+
+// D-116: CEO cover. Registered before /delegations/:id routes.
+const reasonMsg = 'Give the reason for the cover (5 to 300 characters).';
+router.get('/delegations/ceo-cover', requireAll('delegation.ceoCover'), asyncHandler(ReviewController.ceoCovers));
+router.get('/delegations/ceo-cover/candidates', requireAll('delegation.ceoCover'), validate({ query: Joi.object({ q: Joi.string().max(60).allow('') }) }), asyncHandler(ReviewController.ceoCoverCandidates));
+router.post(
+  '/delegations/ceo-cover',
+  requireAll('delegation.ceoCover'),
+  validate({
+    body: Joi.object({
+      delegateUserId: objectId.required(),
+      from: day.required(),
+      until: day.required(),
+      reason: Joi.string().trim().min(5).max(300).required().messages({ 'any.required': reasonMsg, 'string.empty': reasonMsg, 'string.min': reasonMsg, 'string.max': reasonMsg }),
+    }),
+  }),
+  asyncHandler(ReviewController.createCeoCover)
+);
+// The CEO may end his own cover as well; the service checks who asks.
+router.post('/delegations/ceo-cover/:id/end', validate(idParams), asyncHandler(ReviewController.endCeoCover));
 
 router.get('/delegations', asyncHandler(ReviewController.delegations));
 router.get('/delegations/candidates', requireAll('review.delegate'), validate({ query: Joi.object({ q: Joi.string().max(60).allow('') }) }), asyncHandler(ReviewController.delegationCandidates));

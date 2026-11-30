@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased – CEO cover (D-116)
+
+Run `npm run upgrade:2026-12d` (dry run) and then `npm run upgrade:2026-12d -- --apply`.
+
+- New permission `delegation.ceoCover` ("Assign CEO cover") on the Head of People and Culture and People and Culture Manager roles.
+- `GET/POST /delegations/ceo-cover`, `GET /delegations/ceo-cover/candidates`, `POST /delegations/ceo-cover/:id/end`. A cover is a delegation of `review.ceo` from the one active CEO (`kind: 'ceo_cover'`, `payHidden: true`), for up to 30 days, with a reason (5–300 characters). One at a time; none over a delegation the CEO set himself (409 `OVERLAP`). The delegate must be an active member of management, not the CEO or the person setting it, and nothing segregation of duties forbids with `review.ceo`. Audited `delegation.ceo_cover_create` / `delegation.ceo_cover_end`.
+- The delegate sees applications at the CEO stage while the cover runs (and, after, those they decided), in the Auditor view without pay (D-102); the payslip file is 403 `PAY_HIDDEN`. Own and delegated permissions are kept apart: a CEO cover never opens every application or the pay details. Standard delegations are unchanged.
+- The delegate decides as the CEO (approve, return, reject), except on a loan they decided at an earlier stage in this cycle (403 `COVER_DECIDED_EARLIER`); the CEO keeps his own authority throughout. Decisions record `onBehalfOfId` (the CEO) and `details.cover` and read "<name>, on behalf of the CEO (cover set by <officer>)" in the trail, the agreement and Loan Summary PDFs and the audit log.
+- Notifications: the delegate and the CEO when a cover is set or ends; the CEO for each decision made on his behalf; People and Culture two days before a cover ends (job `ceo-cover-ending`).
+
 ## Unreleased – ten-year retention (D-115)
 
 - Applications are kept for ten years after the loan ends (closed; last repayment due date; or top-up settlement), then their uploaded files are deleted and the record anonymised (statistics, department, station and category kept; names, staff link, bank, payslip, comments, agreement text and notifications removed). Audit log unchanged. Audited `retention.purge`.

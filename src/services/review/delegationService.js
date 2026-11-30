@@ -18,7 +18,7 @@ const MAX_DAYS = 90;
 const fullName = (s) => (s ? [s.firstName, s.lastName].filter(Boolean).join(' ') : '');
 
 async function people(ids) {
-  const users = await User.find({ _id: { $in: ids } }).select('staffId staffNo').lean();
+  const users = await User.find({ _id: { $in: ids.filter(Boolean) } }).select('staffId staffNo').lean();
   const staff = await Staff.find({ _id: { $in: users.map((u) => u.staffId) } }).select('firstName lastName title').lean();
   const s = new Map(staff.map((x) => [String(x._id), x]));
   return new Map(users.map((u) => [String(u._id), { id: String(u._id), staffNo: u.staffNo, name: fullName(s.get(String(u.staffId))), title: s.get(String(u.staffId))?.title }]));
@@ -34,13 +34,17 @@ function view(d, names, now = new Date()) {
     from: localDay(d.from),
     until: localDay(d.until),
     reason: d.reason,
+    // D-116: a CEO cover set by People and Culture: read-only for the CEO, who may end it.
+    kind: d.kind || 'standard',
+    payHidden: !!d.payHidden,
+    setBy: d.kind === 'ceo_cover' ? names.get(String(d.createdBy)) || null : undefined,
     status: d.revokedAt ? 'ended' : active ? 'active' : d.from > now ? 'scheduled' : 'ended',
   };
 }
 
 async function list(req) {
   const rows = await Delegation.find({ $or: [{ delegatorId: req.auth.user._id }, { delegateId: req.auth.user._id }] }).sort({ from: -1 }).limit(50).lean();
-  const names = await people(rows.flatMap((d) => [d.delegatorId, d.delegateId]));
+  const names = await people(rows.flatMap((d) => [d.delegatorId, d.delegateId, d.kind === 'ceo_cover' ? d.createdBy : null]));
   return {
     given: rows.filter((d) => String(d.delegatorId) === String(req.auth.user._id)).map((d) => view(d, names)),
     received: rows.filter((d) => String(d.delegateId) === String(req.auth.user._id)).map((d) => view(d, names)),
@@ -90,6 +94,9 @@ async function create(req, { delegateUserId, from, until, reason }) {
 async function end(req, id) {
   const d = await Delegation.findOne({ _id: id, delegatorId: req.auth.user._id, revokedAt: null });
   if (!d) throw notFound('Delegation not found.');
+  // D-116: the CEO ends a cover People and Culture set from his Delegations page.
+  // eslint-disable-next-line global-require
+  if (d.kind === 'ceo_cover') return require('./ceoCoverService').end(req, id);
   d.revokedAt = new Date();
   d.revokedBy = req.auth.user._id;
   await d.save();
