@@ -58,16 +58,43 @@ async function stageActors(app, { now = new Date(), session } = {}) {
     .session(session || null)
     .lean();
   const delegates = await activeUsers(delegations.map((d) => d.delegateId), session);
+  // D-116: a CEO cover delegate may not decide where they decided earlier in this cycle.
+  const coverBlocked = delegations.some((d) => d.kind === 'ceo_cover') ? await decidedEarlierInCycle(app, delegations.filter((d) => d.kind === 'ceo_cover').map((d) => d.delegateId), session) : new Map();
   const out = new Map();
   for (const h of activeHolders) {
     const permission = permissionOf.get(h);
     const d = delegations.find((x) => String(x.delegatorId) === h && x.permissions.includes(permission));
-    if (d) {
+    if (d && d.kind === 'ceo_cover') {
+      // D-116: People and Culture's cover acts alongside the CEO, who keeps his own authority;
+      // where the delegate is blocked on this application it stays with the CEO alone.
+      const to = String(d.delegateId);
+      if (!out.has(h)) out.set(h, { userId: h, onBehalfOf: null, permission });
+      if (!excluded.has(to) && !coverBlocked.has(to) && delegates.has(to) && !out.has(to)) {
+        out.set(to, { userId: to, onBehalfOf: h, permission, cover: { delegationId: String(d._id), setBy: d.createdBy ? String(d.createdBy) : null, until: d.until } });
+      }
+    } else if (d) {
       const to = String(d.delegateId);
       if (!excluded.has(to) && delegates.has(to) && !out.has(to)) out.set(to, { userId: to, onBehalfOf: h, permission });
     } else out.set(h, { userId: h, onBehalfOf: null, permission });
   }
   return [...out.values()];
+}
+
+/**
+ * D-116: of these users, those who decided on the application at another stage in its
+ * current cycle (a Credit recommendation, a People and Culture decision, a return), with
+ * the first such stage: Map(userId -> stage).
+ */
+async function decidedEarlierInCycle(app, userIds, session) {
+  if (!userIds.length) return new Map();
+  const rows = await Decision.find({ applicationId: app._id, cycle: app.cycle, actorId: { $in: userIds }, stage: { $nin: [null, app.currentStage] } })
+    .sort({ at: 1 })
+    .select('actorId stage')
+    .session(session || null)
+    .lean();
+  const out = new Map();
+  rows.forEach((d) => out.has(String(d.actorId)) || out.set(String(d.actorId), d.stage));
+  return out;
 }
 
 async function canAct(userId, app, opts) {
@@ -82,9 +109,24 @@ async function delegatedTo(userId, now = new Date()) {
 
 /** Own permissions plus review permissions held through an active delegation. */
 async function reviewPermissions(auth, now) {
+  return (await reviewContext(auth, now)).perms;
+}
+
+/**
+ * D-116: own and delegated permissions kept apart. perms is both together (which stages
+ * someone may act at); full lists what gives the full view and every application: own
+ * permissions, and those of standard delegations. A CEO cover gives review.ceo to act
+ * with, never pay details or every application.
+ */
+async function reviewContext(auth, now) {
+  const delegations = await delegatedTo(auth.user._id, now);
   const perms = new Set(auth.permissions);
-  (await delegatedTo(auth.user._id, now)).forEach((d) => d.permissions.forEach((p) => perms.add(p)));
-  return perms;
+  const full = new Set(auth.permissions);
+  for (const d of delegations) {
+    d.permissions.forEach((p) => perms.add(p));
+    if (d.kind !== 'ceo_cover' && !d.payHidden) d.permissions.forEach((p) => full.add(p));
+  }
+  return { perms, full, delegations, cover: delegations.find((d) => d.kind === 'ceo_cover') || null };
 }
 
 /**
@@ -106,14 +148,16 @@ async function reviewAccess(auth, app, { perms } = {}) {
   if (app.purgedAt) return null; // D-115: anonymised after the retention period
   if (String(app.applicantUserId) === String(auth.user._id)) return null;
   if (!app.cycle) return null; // never submitted
-  const p = perms || (await reviewPermissions(auth));
+  const ctx = await reviewContext(auth);
+  const p = perms || ctx.perms;
   const actor = await canAct(auth.user._id, app);
   const actedBefore = actor ? true : !!(await Decision.exists({ applicationId: app._id, actorId: auth.user._id }));
-  const seesAll = p.has('review.hr') || p.has('review.ceo') || p.has('loan.viewAll'); // loan.viewAll: read-only (D-90)
+  // D-116: from own permissions and standard delegations; a CEO cover does not open every application.
+  const seesAll = ctx.full.has('review.hr') || ctx.full.has('review.ceo') || ctx.full.has('loan.viewAll'); // loan.viewAll: read-only (D-90)
   if (!actor && !actedBefore && !seesAll) return null;
   // D-102: payslip and salary details are for the People and Culture and CEO stages only;
-  // an Auditor (loan.viewAll) sees the application without them.
-  return { limited: isLimited(app, p), actor, payHidden: !FULL_REVIEW.some((x) => p.has(x)) };
+  // an Auditor (loan.viewAll) and a CEO cover delegate (D-116) see the application without them.
+  return { limited: isLimited(app, p), actor, payHidden: !FULL_REVIEW.some((x) => ctx.full.has(x)), cover: ctx.cover };
 }
 
 /** Applications waiting for this user now (FR-13), with who they act for. */
@@ -131,4 +175,4 @@ async function queueFor(auth, now = new Date()) {
   return { items, perms };
 }
 
-module.exports = { otherStageApprovers, stageActors, canAct, reviewAccess, reviewPermissions, isLimited, queueFor, delegatedTo, LIMITED_ROUTES, FULL_REVIEW, activeUsers };
+module.exports = { otherStageApprovers, decidedEarlierInCycle, stageActors, canAct, reviewAccess, reviewPermissions, reviewContext, isLimited, queueFor, delegatedTo, LIMITED_ROUTES, FULL_REVIEW, activeUsers };

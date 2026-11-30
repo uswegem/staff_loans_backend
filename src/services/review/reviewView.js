@@ -24,6 +24,7 @@ const { returnTargets, supersededIds } = require('./approvals');
 const { STATUS, APPROVED_LOAN } = require('../../constants/statuses');
 const { formatNida } = require('../staff/profileService');
 const { localDay } = require('../../utils/dates');
+const { coverText } = require('./coverText');
 const { retirementDateFor } = require('../staff/retirement');
 
 const fullName = (s) => (s ? [s.firstName, s.middleName, s.lastName].filter(Boolean).join(' ') : '');
@@ -156,7 +157,7 @@ async function fullView(req, app, actor, { payHidden = false } = {}) {
     PricingVersion.findById(app.pricingVersionId).lean(),
   ]);
   const rec = app.creditRecommendation?.outcome ? app.creditRecommendation : null;
-  const names = await namesOf([...decisions.flatMap((d) => [d.actorId, d.onBehalfOfId]), ...docs.map((d) => d.uploadedBy), app.recommended?.by, rec?.by, rec?.onBehalfOf]);
+  const names = await namesOf([...decisions.flatMap((d) => [d.actorId, d.onBehalfOfId, d.details?.cover?.setBy]), ...docs.map((d) => d.uploadedBy), app.recommended?.by, rec?.by, rec?.onBehalfOf]);
   const cancelled = supersededIds(decisions, app.stages || []);
 
   // Fresh rule checks on the pinned versions, with the applicant's current record.
@@ -250,6 +251,8 @@ async function fullView(req, app, actor, { payHidden = false } = {}) {
       by: names.get(String(d.actorId))?.name || null,
       byTitle: names.get(String(d.actorId))?.title || null,
       onBehalfOf: d.onBehalfOfId ? names.get(String(d.onBehalfOfId))?.name : null,
+      // D-116: decided under a CEO cover: "<name>, on behalf of the CEO (cover set by <officer>)".
+      cover: d.details?.cover ? { setBy: names.get(String(d.details.cover.setBy))?.name || null } : null,
       details: d.details || null,
     })),
     panel: panelFor(app, actor, decisions),
@@ -261,6 +264,8 @@ async function reviewView(req, app, access) {
   if (actor?.onBehalfOf) actor.onBehalfOfName = (await namesOf([actor.onBehalfOf])).get(actor.onBehalfOf)?.name;
   if (access.limited) return limitedView(req.auth, app, actor);
   const view = await fullView(req, app, actor, { payHidden: !!access.payHidden });
+  // D-116: the delegate's banner: on behalf of the CEO until the cover's last day, pay hidden.
+  if (actor?.cover) view.cover = { until: localDay(actor.cover.until), onBehalfOf: actor.onBehalfOfName || null, payHidden: true };
   return access.payHidden ? withoutPay(view) : view;
 }
 
@@ -307,4 +312,4 @@ async function queueRow(app, { limited, actor, names }) {
   return { ...base, applicant: { ...base.applicant, title: staff.title, category: staff.category }, product: version?.name, amount: app.recommended?.amount || app.amount, tenor: app.recommended?.tenor || app.tenor };
 }
 
-module.exports = { reviewView, queueRow, namesOf, due, stageName, decisionStage, fullName };
+module.exports = { reviewView, queueRow, namesOf, due, stageName, decisionStage, fullName, coverText };

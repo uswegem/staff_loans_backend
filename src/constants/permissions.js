@@ -18,6 +18,7 @@ const PERMISSIONS = Object.freeze([
   { id: 'review.hr', group: 'Reviews', label: 'Review at Head of People and Culture stage', kind: 'approve' },
   { id: 'review.ceo', group: 'Reviews', label: 'Give final approval (CEO stage)', kind: 'approve' },
   { id: 'review.delegate', group: 'Reviews', label: 'Delegate own reviews during absence' },
+  { id: 'delegation.ceoCover', group: 'Reviews', label: 'Assign CEO cover' },
   { id: 'loan.viewAll', group: 'Reviews', label: 'View every application and its approvals, read-only (Auditor)' },
   { id: 'disb.confirm', group: 'Operations', label: 'Disbursement: download the papers and mark loans as disbursed', kind: 'disburse' },
   { id: 'staff.view', group: 'Staff records', label: 'View staff records' },

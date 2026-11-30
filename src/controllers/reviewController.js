@@ -9,6 +9,7 @@ const workflow = require('../services/workflow/workflowService');
 const review = require('../services/review/reviewService');
 const { reviewView, queueRow, namesOf } = require('../services/review/reviewView');
 const delegations = require('../services/review/delegationService');
+const ceoCover = require('../services/review/ceoCoverService');
 const appSvc = require('../services/applications/applicationService');
 const audit = require('../services/audit/auditService');
 const { badRequest, forbidden, notFound } = require('../utils/errors');
@@ -107,6 +108,21 @@ const ReviewController = {
   },
   async endDelegation(req, res) {
     res.json({ success: true, data: await delegations.end(req, req.params.id) });
+  },
+
+  // ---------- CEO cover (D-116) ----------
+
+  async ceoCovers(req, res) {
+    res.json({ success: true, data: await ceoCover.list() });
+  },
+  async ceoCoverCandidates(req, res) {
+    res.json({ success: true, data: await ceoCover.candidates(req, req.query.q) });
+  },
+  async createCeoCover(req, res) {
+    res.status(201).json({ success: true, data: await ceoCover.create(req, req.body) });
+  },
+  async endCeoCover(req, res) {
+    res.json({ success: true, data: await ceoCover.end(req, req.params.id) });
   },
 };
 

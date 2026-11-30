@@ -10,6 +10,7 @@ const { expireRevisedTerms } = require('../services/review/reviewService');
 const { remindOverdue } = require('../services/workflow/reminders');
 const { flagOutsideSla } = require('../services/disbursement/disbursementService');
 const retention = require('../services/retention/retentionService');
+const ceoCover = require('../services/review/ceoCoverService');
 const { config } = require('../config/env');
 
 const JOBS = [
@@ -17,6 +18,7 @@ const JOBS = [
   { name: 'revised-terms-expiry', everyMs: 5 * 60 * 1000, run: () => expireRevisedTerms() }, // FR-39
   { name: 'stage-overdue-reminders', everyMs: 5 * 60 * 1000, run: () => remindOverdue() }, // BRD 12
   { name: 'disbursement-outside-sla', everyMs: 60 * 60 * 1000, run: () => flagOutsideSla() }, // Q3, BR-13
+  { name: 'ceo-cover-ending', everyMs: 60 * 60 * 1000, run: () => ceoCover.notifyEnding() }, // D-116: once per cover
   // D-115: once a day; nothing is due until ten years after the first loans end.
   ...(config.retentionPurgeEnabled ? [{ name: 'retention-purge', everyMs: 24 * 60 * 60 * 1000, run: () => retention.run({ apply: true }) }] : []),
 ];

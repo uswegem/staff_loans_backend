@@ -281,3 +281,52 @@ files older than ten years are deleted too.
 job (the script still works). Staff records of people who have left and the audit log are not
 purged; the data protection notice wording ("kept for as long as the law requires") is
 unchanged.
+
+## D-116 – CEO cover: a management delegate approves as the CEO without salary details (Nov 2026)
+
+Adds to FR-19. When the CEO is away, People and Culture can assign a CEO cover without waiting
+for the CEO to delegate. The new permission `delegation.ceoCover` ("Assign CEO cover") is on
+the Head of People and Culture and People and Culture Manager roles
+(`npm run upgrade:2026-12d` for existing databases). The CEO can still delegate himself on the
+Delegations page, as before.
+
+A CEO cover is a delegation (`kind: 'ceo_cover'`, `payHidden: true`) of `review.ceo` only, from
+the one active holder of the CEO role (refused when there is none or more than one), to:
+
+- an active user whose active staff record is in the Management category;
+- not the CEO and not the person setting the cover;
+- someone segregation of duties allows to hold `review.ceo` with their own permissions (so not
+  a System Administrator, OPS, People and Culture, who mark loans as disbursed (D-112), or
+  the product approvers). Candidates are filtered and the check is repeated on create.
+
+It starts today or later and lasts up to 30 days, counting both ends; a reason (5–300
+characters) is required. To extend, People and Culture create a new cover starting the day after.
+There is one CEO cover at a time, and none over a delegation the CEO set himself for his
+reviews (409 `OVERLAP`). People and Culture or the CEO can end it early.
+
+What the delegate sees, enforced by the API: own and delegated permissions are kept apart.
+Pay details and every application come from own permissions and standard delegations only, so
+a CEO cover gives the Auditor view (D-102): the applicant, the loan, the affordability result
+without Basic, Gross or Net pay or deduction lines, the bureau outcome and reports, Credit's
+recommendation, earlier decisions, supporting documents except the payslip, and the agreement.
+The payslip file is refused (403 `PAY_HIDDEN`). The delegate sees an application while it waits
+at the CEO stage during the cover, and afterwards only those they decided. Their queue shows
+those applications "On behalf of" the CEO, and the review screen has a banner.
+
+What the delegate decides: everything the CEO decides at the CEO stage (approve, final
+approval and agreement in force; return to the applicant or an earlier stage; reject), except
+on an application of their own, one they approved at another stage (as before), or one they
+decided on at an earlier stage in this cycle ("You decided on this loan at <stage>. Another
+approver must decide at the CEO stage."). Unlike a standard delegation, the CEO keeps his own
+authority during a cover, so those applications stay with him. Decisions record the CEO as
+`onBehalfOfId` and `details.cover = { delegationId, setBy }`, and read "<name>, on behalf of the
+CEO (cover set by <officer>)" in the review trail, the agreement and Loan Summary PDFs and the
+audit log.
+
+Notifications: the delegate when the cover is set (dates, reason) and when it ends; the CEO
+when a cover is set or ended and for each decision made on his behalf; People and Culture
+(`delegation.ceoCover`) two days before a cover ends. Audited as `delegation.ceo_cover_create`
+and `delegation.ceo_cover_end`.
+
+Standard delegations are unchanged: a delegation the CEO or the Head of People and Culture
+gives keeps the full view, and a delegator is still replaced by their delegate.

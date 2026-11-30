@@ -35,7 +35,7 @@ async function canSee(req, applicationId, { allowLimitedDocuments = false } = {}
   if (!app || app.purgedAt) return null;
   if (String(app.applicantUserId) === String(req.auth.user._id)) return { app, as: 'applicant' };
   const access = await workflow.reviewAccess(req.auth, app);
-  if (access && !access.limited) return { app, as: access.payHidden ? 'reviewer-without-pay' : 'reviewer' };
+  if (access && !access.limited) return { app, as: access.payHidden ? 'reviewer-without-pay' : 'reviewer', cover: !!access.cover };
   if (access?.limited && allowLimitedDocuments && app.currentStage === 'credit') return { app, as: 'limited-document-reviewer' };
   // D-107: People and Culture booking the loan see what OPS sees.
   // D-112: the Disbursement queue (OPS and People and Culture, disb.confirm).
@@ -172,8 +172,11 @@ const ApplicationController = {
     const uploader = file && file.kind === 'crb_report' && String(file.uploadedBy) === String(req.auth.user._id);
     // The applicant sees their own documents and agreement PDFs; the bureau report is
     // for reviewers only (and the Credit Analyst who attached it).
-    const seen = file && !own && !uploader ? (await canSee(req, file.applicationId, { allowLimitedDocuments: file.kind === 'document' }))?.as : null;
+    const access = file && !own && !uploader ? await canSee(req, file.applicationId, { allowLimitedDocuments: file.kind === 'document' }) : null;
+    const seen = access?.as || null;
     const allowed = file && !file.removedAt && (own || uploader || seen === 'reviewer' || (seen === 'reviewer-without-pay' && file.kind !== 'payslip') || (seen === 'limited-document-reviewer' && file.kind === 'document') || (seen === 'ops' && file.kind !== 'crb_report'));
+    // D-116: a CEO cover delegate is refused the payslip outright (an Auditor still gets 404, D-102).
+    if (!allowed && file && !file.removedAt && file.kind === 'payslip' && seen === 'reviewer-without-pay' && access.cover) throw forbidden('Pay details are hidden from you, so the payslip cannot be opened.', 'PAY_HIDDEN');
     if (!allowed) throw notFound('File not found.');
     const inline = req.query.preview === '1' && ['document', 'payslip'].includes(file.kind);
     await audit.record({ req, action: inline ? 'file.preview' : 'file.download', description: `${file.originalName} ${inline ? 'previewed' : 'downloaded'}`, entity: 'StoredFile', entityId: String(file._id) });

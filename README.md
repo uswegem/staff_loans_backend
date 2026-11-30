@@ -66,6 +66,10 @@ The fictional sample people of the prototype (LFB0412 and others) are now only i
 
 ## Upgrading an existing installation
 
+### CEO cover (D-116)
+
+Run `npm run upgrade:2026-12d` (dry run), then `npm run upgrade:2026-12d -- --apply`. It gives the Head of People and Culture and People and Culture Manager roles `delegation.ceoCover` ("Assign CEO cover"), audited, and is safe to run again. See [the user guide](docs/USER_GUIDE.md#ceo-cover).
+
 ### Profile formats, address, language and theme (0.12.0)
 
 1. Back up the database and the upload folder.
@@ -113,6 +117,8 @@ The API runs these in-process (`src/jobs/scheduler.js`); each is safe to run on 
 | revised-terms-expiry | 5 min | Lapses revised terms not accepted in time and tells the applicant and OPS (FR-39) |
 | stage-overdue-reminders | 5 min | Tells the reviewer, and their delegate, once a stage is overdue (BRD 12) |
 | disbursement-outside-sla | 1 h | Keeps the Outside SLA flag current for reports (Q3) |
+| ceo-cover-ending | 1 h | Tells People and Culture two days before a CEO cover ends, and the delegate and the CEO when it has run out; once per cover (D-116) |
+| retention-purge | 1 day | Deletes the files and anonymises applications ten years after the loan ended, unless held (D-115); off with `RETENTION_PURGE_ENABLED=false` |
 
 ## Security notes
 
