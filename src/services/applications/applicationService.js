@@ -20,6 +20,7 @@ const workingTime = require('../calendar/workingTime');
 const products = require('../products/productService');
 const rules = require('./rules');
 const { productLabels } = require('../payslip/deductionLines');
+const insuranceRefund = require('./insuranceRefund');
 const agreementService = require('../agreement/agreementService');
 const { declarationsOf, allDeclared } = require('../agreement/renderer');
 const { agreementPdf } = require('../agreement/pdfService');
@@ -133,6 +134,11 @@ async function view(req, app) {
     productFields: app.productFields || {},
     repayment: app.repayment,
     topUp: app.topUp,
+    // D-117: the unused insurance credited on a SLAS top-up: an estimate from today until the
+    // agreement fixes it at signing; for a loan from before SLAS, 0 with a note.
+    topUpSettlement: app.topUp?.on
+      ? insuranceRefund.viewOf(app, app.topUp.insuranceRefund?.amount == null && EDITABLE.includes(app.status) ? await insuranceRefund.refundFor(result.deductions.topUpLoan?.applicationId || null) : null)
+      : null,
     probation: { onProbation: result.onProbation, endsOn: result.probation.endsOn, reason: app.probation?.reason || '' },
     approved: app.approved?.amount ? app.approved : null,
     // FR-25: the schedule for the agreement in force, from final approval or, once
@@ -269,18 +275,28 @@ async function agreementFor(req, app, { session } = {}) {
     await require('../products/configReadiness').assertReady(ctx.version, { session });
     await validateAttachments(app, ctx.version);
   }
+  // D-117: a top-up of a SLAS loan credits that loan's unused insurance, fixed on this day.
+  const refund = app.topUp?.on ? await insuranceRefund.refundFor(result.deductions.topUpLoan?.applicationId || null, localDay(), { session }) : null;
   const doc = await agreementService.build(
-    { ref: app.ref, kind: 'original', staff: ctx.staff, product: ctx.version, fields: app.productFields, quote: result.quote, amount: app.amount, tenor: app.tenor, repayment: app.repayment, topUp: app.topUp },
+    { ref: app.ref, kind: 'original', staff: ctx.staff, product: ctx.version, fields: app.productFields, quote: result.quote, amount: app.amount, tenor: app.tenor, repayment: app.repayment, topUp: app.topUp?.on ? { ...app.topUp.toObject?.() ?? app.topUp, insuranceRefund: refund } : app.topUp },
     { session, template: await require('../agreement/productTemplate').resolve(ctx.version, { session, enforce: !!ctx.settings.productConfigEnforcementEnabled, language: req.lang }) }
   );
-  return { ctx, result, doc };
+  return { ctx, result, doc, refund };
+}
+
+/** D-117: what a top-up settles, for the screens: the refund and the pre-SLAS note. */
+function topUpTerms(refund) {
+  if (!refund) return null;
+  return { insuranceRefund: refund.amount, premium: refund.premium, disbursedOn: refund.disbursedOn, monthsLeft: refund.monthsLeft, asOf: refund.asOf, preSlas: !refund.slas, insuranceNote: refund.slas ? null : insuranceRefund.PRE_SLAS_NOTE };
 }
 
 async function preview(req, app) {
   if (!EDITABLE.includes(app.status)) throw conflict('This application is not waiting for your signature.', 'NOT_EDITABLE');
-  const { doc, result } = await agreementFor(req, app);
+  const { doc, result, refund } = await agreementFor(req, app);
   const q = result.quote;
   return {
+    // D-117: the unused insurance credited on a SLAS top-up, fixed when you sign.
+    topUp: topUpTerms(refund),
     blocks: doc.blocks,
     textSha256: doc.textSha256,
     template: doc.template,
@@ -302,7 +318,7 @@ async function signAndSubmit(req, app, body) {
   if (body.accepted !== true) throw badRequest('Tick every statement and the agreement to sign.', undefined, 'CONSENTS_REQUIRED');
   if (body.scrolledToEnd !== true) throw badRequest('Read the agreement to the end before you sign.', undefined, 'NOT_READ');
 
-  const { ctx, result, doc } = await agreementFor(req, app);
+  const { ctx, result, doc, refund } = await agreementFor(req, app);
   if (doc.textSha256 !== body.textSha256) {
     throw conflict('The agreement changed since you opened it. Read it again before you sign.', 'AGREEMENT_CHANGED', { textSha256: doc.textSha256 });
   }
@@ -360,7 +376,7 @@ async function signAndSubmit(req, app, body) {
           kind: 'original',
           templateId: doc.template.id,
           templateVersion: doc.template.version,
-          terms: { amount: fresh.amount, tenor: fresh.tenor, instalment: q.instalment, interestBps: q.rates.interestBps, processingFee: q.processingFee, insuranceFee: q.insuranceFee, totalInterest: q.totalInterest, totalRepayable: q.totalRepayable, firstDueDate: q.firstDueDate, repaymentMethod: fresh.repayment.method },
+          terms: { amount: fresh.amount, tenor: fresh.tenor, instalment: q.instalment, interestBps: q.rates.interestBps, processingFee: q.processingFee, insuranceFee: q.insuranceFee, insuranceRefund: refund ? refund.amount : undefined, totalInterest: q.totalInterest, totalRepayable: q.totalRepayable, firstDueDate: q.firstDueDate, repaymentMethod: fresh.repayment.method },
           schedule: q.schedule,
           text: doc.text,
           blocks: doc.blocks, // as rendered, with numbers and bold parts, for the in-force PDF
@@ -421,6 +437,8 @@ async function signAndSubmit(req, app, body) {
             applicationId: result.deductions.topUpLoan?.applicationId || undefined,
             loanRef: result.deductions.topUpLoan?.ref || undefined,
             instalment: result.deductions.topUpLoan?.instalment ?? (result.deductions.topUpLine >= 0 ? result.deductions.lines[result.deductions.topUpLine].amount : undefined),
+            // D-117: fixed now, with the agreement; disbursement uses it as it is.
+            insuranceRefund: refund ? { amount: refund.amount, premium: refund.premium ?? undefined, disbursedOn: refund.disbursedOn ?? undefined, monthsLeft: refund.monthsLeft ?? undefined, asOf: refund.asOf } : undefined,
           }
         : { on: false, chosen: !!fresh.topUp?.chosen },
       recommended: undefined,

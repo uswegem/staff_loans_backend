@@ -48,6 +48,9 @@ const applicationSchema = new Schema(
       loanRef: String,
       instalment: { type: Number, min: 0 },
       outstanding: { type: Number, min: 0 }, // confirmed by OPS from core banking (BR-09)
+      // D-117: the unused insurance of the SLAS loan settled, fixed when the agreement is
+      // generated for signing; settlement = outstanding less this. Absent: no refund (0).
+      insuranceRefund: { amount: Number, premium: Number, disbursedOn: String, monthsLeft: Number, asOf: String },
     },
     probation: { onProbation: Boolean, reason: String, verifiedBy: { type: Schema.Types.ObjectId, ref: 'User' }, verifiedAt: Date }, // NS-01
     consents: {

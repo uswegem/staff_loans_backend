@@ -29,6 +29,7 @@ const { namesOf, stageName, decisionStage, fullName, coverText } = require('./re
 const { STAGES, PC_STAGES } = require('../workflow/routes');
 const { validApprovals, returnTargets, STAGE_ACTIONS } = require('./approvals');
 const { withTransaction } = require('../../config/db');
+const insuranceRefund = require('../applications/insuranceRefund');
 const { localDay, localMidnight } = require('../../utils/dates');
 const { AppError, badRequest, conflict, forbidden, notFound } = require('../../utils/errors');
 const StoredFile = require('../../models/StoredFile');
@@ -420,8 +421,11 @@ async function revisedAgreement(req, app, session) {
   ]);
   const ctx = await appSvc.context(req, app.productId, { app, versions: { product: { _id: app.productId }, version, pricing } });
   const result = rules.evaluate(ctx, { ...appSvc.inputOf(app), amount: app.approved.amount, tenor: app.approved.tenor });
-  const doc = await agreementService.build({ ref: app.ref, kind: 'revised', staff, product: version, fields: app.productFields, quote: result.quote, amount: app.approved.amount, tenor: app.approved.tenor, repayment: app.repayment, topUp: app.topUp }, { session, template: await require('../agreement/productTemplate').resolve(version, { session, historicalTemplateId: signed?.templateId }) });
-  return { doc, quote: result.quote, signed, staff };
+  // D-117: the unused insurance of the SLAS loan settled, fixed again for the revised agreement.
+  const refund = app.topUp?.on ? await insuranceRefund.refundFor(app.topUp.applicationId || null, localDay(), { session }) : null;
+  const topUp = app.topUp?.on ? { ...(app.topUp.toObject?.() ?? app.topUp), insuranceRefund: refund } : app.topUp;
+  const doc = await agreementService.build({ ref: app.ref, kind: 'revised', staff, product: version, fields: app.productFields, quote: result.quote, amount: app.approved.amount, tenor: app.approved.tenor, repayment: app.repayment, topUp }, { session, template: await require('../agreement/productTemplate').resolve(version, { session, historicalTemplateId: signed?.templateId }) });
+  return { doc, quote: result.quote, signed, staff, refund };
 }
 
 async function revisedTerms(req, app) {
@@ -443,7 +447,7 @@ async function acceptRevised(req, app, body) {
   if (app.status !== 'pending_reaccept') throw conflict('There are no revised terms to accept.', 'NOT_PENDING_REACCEPT');
   if (app.revisedExpiresAt && app.revisedExpiresAt < new Date()) throw conflict('The time to accept the revised terms has passed.', 'REVISED_EXPIRED');
   if (body.accepted !== true || body.scrolledToEnd !== true) throw badRequest('Read the revised agreement to the end and tick the acceptance.', undefined, 'CONSENTS_REQUIRED');
-  const { doc, quote, staff } = await revisedAgreement(req, app);
+  const { doc, quote, staff, refund } = await revisedAgreement(req, app);
   if (doc.textSha256 !== body.textSha256) throw conflict('The revised agreement changed since you opened it. Read it again before you sign.', 'AGREEMENT_CHANGED', { textSha256: doc.textSha256 });
   if (declarationsOf(doc.blocks).length && !allDeclared(doc.blocks, body.declarations)) throw badRequest('Tick every statement in the revised agreement before you accept it.', undefined, 'CONSENTS_REQUIRED');
   const AuthController = require('../../controllers/authController');
@@ -479,7 +483,7 @@ async function acceptRevised(req, app, body) {
           templateVersion: doc.template.version,
           language: doc.template.language,
           format: doc.format,
-          terms: { amount: app.approved.amount, tenor: app.approved.tenor, instalment: quote.instalment, interestBps: quote.rates.interestBps, processingFee: quote.processingFee, insuranceFee: quote.insuranceFee, totalInterest: quote.totalInterest, totalRepayable: quote.totalRepayable, firstDueDate: quote.firstDueDate, repaymentMethod: app.repayment.method },
+          terms: { amount: app.approved.amount, tenor: app.approved.tenor, instalment: quote.instalment, interestBps: quote.rates.interestBps, processingFee: quote.processingFee, insuranceFee: quote.insuranceFee, insuranceRefund: refund ? refund.amount : undefined, totalInterest: quote.totalInterest, totalRepayable: quote.totalRepayable, firstDueDate: quote.firstDueDate, repaymentMethod: app.repayment.method },
           schedule: quote.schedule,
           text: doc.text,
           blocks: doc.blocks,
@@ -498,7 +502,7 @@ async function acceptRevised(req, app, body) {
     );
     await Agreement.updateOne({ _id: app.currentAgreementId }, { $set: { status: 'void', voidAt: now, voidReason: 'Replaced by the revised agreement accepted after approval', replacedById: revised._id } }, { session });
     const sched = await scheduleFrom(app, app.approved, localDay(now));
-    await Application.updateOne({ _id: app._id }, { $set: { currentAgreementId: revised._id, stageEnteredAt: now, approved: { amount: app.approved.amount, tenor: app.approved.tenor, instalment: sched.instalment }, schedule: sched.rows, scheduleBasis: 'final_approval', revisedExpiresAt: null } }, { session });
+    await Application.updateOne({ _id: app._id }, { $set: { currentAgreementId: revised._id, stageEnteredAt: now, approved: { amount: app.approved.amount, tenor: app.approved.tenor, instalment: sched.instalment }, schedule: sched.rows, scheduleBasis: 'final_approval', revisedExpiresAt: null, ...(refund ? { 'topUp.insuranceRefund': { amount: refund.amount, premium: refund.premium ?? undefined, disbursedOn: refund.disbursedOn ?? undefined, monthsLeft: refund.monthsLeft ?? undefined, asOf: refund.asOf } } : {}) } }, { session });
     await recordSuccess(app, now, session);
     await Decision.create([{ applicationId: app._id, cycle: app.cycle, action: 'accept_revised', actorId: req.auth.user._id, comment: `${tzs(app.approved.amount)} over ${app.approved.tenor} months, agreement ${number}`, details: { agreementNumber: number, textSha256: doc.textSha256 }, at: now, ip: req.ip }], { session });
     await audit.record({ req, action: 'agreement.accept_revised', description: `${app.ref}: revised agreement ${number} accepted (fingerprint ${doc.textSha256.slice(0, 16)}…)`, entity: 'Application', entityId: String(app._id), appRef: app.ref, after: { agreement: number, textSha256: doc.textSha256 } }, { session });

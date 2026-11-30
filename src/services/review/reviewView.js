@@ -25,6 +25,7 @@ const { STATUS, APPROVED_LOAN } = require('../../constants/statuses');
 const { formatNida } = require('../staff/profileService');
 const { localDay } = require('../../utils/dates');
 const { coverText } = require('./coverText');
+const insuranceRefund = require('../applications/insuranceRefund');
 const { retirementDateFor } = require('../staff/retirement');
 
 const fullName = (s) => (s ? [s.firstName, s.middleName, s.lastName].filter(Boolean).join(' ') : '');
@@ -191,6 +192,7 @@ async function fullView(req, app, actor, { payHidden = false } = {}) {
     productFields: app.productFields || {},
     repayment: app.repayment,
     topUp: app.topUp,
+    topUpSettlement: insuranceRefund.viewOf(app), // D-117: fixed at signing; pre-SLAS note
     probation: app.probation?.onProbation ? { onProbation: true, reason: app.probation.reason, verifiedAt: app.probation.verifiedAt } : { onProbation: false },
     ruleFlags: app.ruleFlags,
     calcAtSubmission: snapshot,

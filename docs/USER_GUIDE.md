@@ -45,3 +45,41 @@ CEO has already delegated himself.
   stops it at once. The cover then sees only the applications they decided.
 - People and Culture are reminded two days before a cover ends.
 - The history table lists the last 50 covers: who, when, why, who set and who ended each one.
+
+## Insurance and top-ups
+
+**Who:** everyone applying; reviewers, People and Culture and OPS see the same figures.
+
+### The premium
+
+Insurance is a single premium, a percentage of the loan amount (the rate is set under Products
+and pricing). It is deducted once, when the loan is disbursed, and covers the 12 months from the
+disbursement date, whatever the loan period. It is not renewed.
+
+Example: TZS 10,000,000 at 0.60% is TZS 60,000, for a 6-month or a 60-month loan alike.
+
+### A top-up of a Staff Loans loan
+
+When you top up a loan that was paid out through Staff Loans, the part of its premium you have
+not used is taken off the balance being settled.
+
+- Months used are counted in whole calendar months from the old loan's disbursement date; the
+  rest of the 12 months is refunded. Example: a premium of TZS 60,000 paid 7 months ago leaves
+  5 months, so TZS 25,000 is taken off the settlement.
+- While you apply, the summary shows an estimate from today: "estimate; fixed when you sign".
+  The figure is fixed when you sign the agreement (or accept revised terms) and does not
+  change afterwards, even if disbursement happens later.
+- The Disbursement screen and the Loan Summary show the outstanding balance, less the unused
+  insurance, the settlement, the fees and the net amount credited.
+
+### A top-up of a loan from before Staff Loans
+
+For a loan that exists only on the payslip (taken before Staff Loans), nothing is taken off
+here. The screens and the Loan Summary say: "Unused insurance on the previous loan is not
+deducted here; the amount will be adjusted to include it when the loan is booked on the core
+banking system."
+
+### Loans already signed
+
+Agreements signed before this change keep the fees they were signed with, and no refund is
+taken off their settlement.
