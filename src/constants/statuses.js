@@ -5,19 +5,19 @@
 
 const STATUS = Object.freeze({
   draft: 'Draft',
-  pending_credit: 'Pending Credit Underwriting', // D-113
-  pending_pcm: 'Pending P&C Manager Review',
-  pending_hr: 'Pending HR Review',
-  pending_pc: 'Pending People and Culture Review',
-  pending_ceo: 'Pending CEO Approval',
-  returned: 'Returned for Correction',
+  pending_credit: 'With Credit Underwriting', // D-113
+  pending_pcm: 'With the People and Culture Manager',
+  pending_hr: 'With the Head of People and Culture',
+  pending_pc: 'With People and Culture',
+  pending_ceo: 'With the CEO',
+  returned: 'Sent back for changes',
   rejected: 'Rejected',
-  pending_reaccept: 'Approved – Revised Terms to Accept',
-  declined: 'Declined by Applicant',
+  pending_reaccept: 'Approved: accept the new terms',
+  declined: 'Declined by the applicant',
   // D-107, retired by D-112: booking is done outside SLAS. Kept only so old audit entries and
   // any loan not yet moved by upgrade-2026-12b still show a name; nothing sets it now.
-  pending_booking: 'Pending Booking',
-  pending_disbursement: 'Pending Disbursement',
+  pending_booking: 'Waiting for disbursement',
+  pending_disbursement: 'Waiting for disbursement',
   disbursed: 'Disbursed',
   withdrawn: 'Withdrawn',
 });

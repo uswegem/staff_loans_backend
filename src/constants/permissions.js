@@ -13,8 +13,8 @@
 const PERMISSIONS = Object.freeze([
   { id: 'loan.apply', group: 'My loans', label: 'Apply for staff loans', locked: true },
   { id: 'loan.viewOwn', group: 'My loans', label: 'View own applications and agreements', locked: true },
-  { id: 'review.credit', group: 'Reviews', label: 'Review at Credit Analyst stage', kind: 'approve' },
-  { id: 'review.pcm', group: 'Reviews', label: 'Review at People and Culture Manager stage (Head of P&C applications)', kind: 'approve' },
+  { id: 'review.credit', group: 'Reviews', label: 'Review at Credit Underwriting', kind: 'approve' },
+  { id: 'review.pcm', group: 'Reviews', label: "Review the Head of People and Culture's own applications (People and Culture Manager)", kind: 'approve' },
   { id: 'review.hr', group: 'Reviews', label: 'Review at Head of People and Culture stage', kind: 'approve' },
   { id: 'review.ceo', group: 'Reviews', label: 'Give final approval (CEO stage)', kind: 'approve' },
   { id: 'review.delegate', group: 'Reviews', label: 'Delegate own reviews during absence' },

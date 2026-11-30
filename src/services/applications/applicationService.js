@@ -463,7 +463,7 @@ async function signAndSubmit(req, app, body) {
     await notify.notifyUsers([req.auth.user._id], { type: 'application.submitted', text: `${fresh.ref} is submitted. Your agreement ${number} is signed and takes effect on final approval.`, href: `/applications/${fresh._id}`, entity: 'Application', entityId: String(fresh._id) }, { session });
     const actors = await require('../workflow/workflowService').stageActors(fresh, { session });
     const limited = true; // the Credit Analyst sees identity only (D-86)
-    await notify.notifyUsers(actors.map((a) => a.userId), { type: 'application.stage', text: `${fresh.ref} from ${staffName} is waiting for your ${STAGES[firstStage].short || STAGES[firstStage].label} review${limited && firstStage === 'credit' ? ' (limited details)' : ''}`, href: `/review/${fresh._id}`, entity: 'Application', entityId: String(fresh._id) }, { exclude: [req.auth.user._id], session });
+    await notify.notifyUsers(actors.map((a) => a.userId), { type: 'application.stage', text: `${fresh.ref} from ${staffName} is waiting for your ${STAGES[firstStage].short || STAGES[firstStage].label} review${limited && firstStage === 'credit' ? ". You see the applicant's name, NIDA and phone number only" : ''}`, href: `/review/${fresh._id}`, entity: 'Application', entityId: String(fresh._id) }, { exclude: [req.auth.user._id], session });
   });
   return Application.findById(app._id);
 }

@@ -199,7 +199,7 @@ describe('combined cap re-checked at every approval (D-87)', () => {
     await runningLoan('LFB0412', products.VL._id, 600000, 'pending_disbursement');
     const res = await decide(await signIn('LFB0002'), id, { action: 'approve', comment: 'Approved.' });
     expect(res.body.code).toBe('AFFORDABILITY_EXCEEDED');
-    expect(res.body.message).toBe('This application cannot be approved now. The instalment of TZS 136,900 no longer fits Room: 50% of Net Pay is TZS 668,750, less TZS 0 of staff loan deductions on the payslip and TZS 600,000 of Staff Loans loans not yet on it, leaving TZS 68,750. Return or reject it.');
+    expect(res.body.message).toBe('This application cannot be approved now. The instalment of TZS 136,900 is now more than the TZS 68,750 a month available: 50% of Net Pay is TZS 668,750, less TZS 0 of staff loan deductions on the payslip and TZS 600,000 of loans in this system not yet on it. Return or reject it.');
     expect((await Application.findById(id)).status).toBe('pending_ceo');
   });
 
@@ -248,7 +248,7 @@ describe('identity-only details for the Credit Analyst (FR-55, D-86)', () => {
 
   it('the notification carries no terms', async () => {
     const [n] = await notesFor('LFB0233', 'application.stage');
-    expect(n.text).toMatch(/from Daniel Mrema is waiting for your Credit Underwriting review \(limited details\)$/);
+    expect(n.text).toMatch(/from Daniel Mrema is waiting for your Credit Underwriting review. You see the applicant's name, NIDA and phone number only$/);
     expect(n.text).not.toMatch(/5,000,000|Personal Loan/);
   });
 

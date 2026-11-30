@@ -148,7 +148,7 @@ const UserController = {
 
   async resetMfa(req, res) {
     const user = await load(req.params.id);
-    if (String(user._id) === String(req.auth.user._id)) throw forbidden('Ask another administrator to reset your MFA.', 'SELF_CHANGE');
+    if (String(user._id) === String(req.auth.user._id)) throw forbidden('Ask another administrator to reset your sign-in code.', 'SELF_CHANGE');
     const before = { mfaEnabled: !!user.mfa?.enabled, enrolledAt: user.mfa?.enrolledAt };
     user.mfa = { enabled: false, resetAt: new Date() };
     await user.save();

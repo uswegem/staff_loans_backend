@@ -52,12 +52,12 @@ function slaInfo(app, settings, now = new Date()) {
  * the reason, or null.
  */
 async function blockedReason(userId, app) {
-  if (String(app.applicantUserId) === String(userId)) return 'This is your own loan. Another People and Culture or OPS officer marks it as disbursed.';
+  if (String(app.applicantUserId) === String(userId)) return 'This is your own loan. Another People and Culture or Operations officer marks it as disbursed.';
   const approvals = await Decision.find({ applicationId: app._id, action: 'approve', $or: [{ actorId: userId }, { onBehalfOfId: userId }] }).select('actorId onBehalfOfId').lean();
   const mine = approvals.filter((d) => String(d.actorId) === String(userId));
-  if (mine.some((d) => !d.onBehalfOfId)) return 'You approved this loan. Another People and Culture or OPS officer marks it as disbursed.';
-  if (mine.length) return 'You approved this loan as a delegate. Another People and Culture or OPS officer marks it as disbursed.';
-  if (approvals.length) return 'This loan was approved on your behalf. Another People and Culture or OPS officer marks it as disbursed.';
+  if (mine.some((d) => !d.onBehalfOfId)) return 'You approved this loan. Another People and Culture or Operations officer marks it as disbursed.';
+  if (mine.length) return 'You approved this loan as a delegate. Another People and Culture or Operations officer marks it as disbursed.';
+  if (approvals.length) return 'This loan was approved on your behalf. Another People and Culture or Operations officer marks it as disbursed.';
   return null;
 }
 

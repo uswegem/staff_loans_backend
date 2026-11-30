@@ -53,7 +53,7 @@ const ReviewController = {
   async get(req, res) {
     const { app, access } = await loadForReview(req);
     // Opening an application shows salary and personal data: audited (NFR-05).
-    await audit.record({ req, action: 'review.view', description: `${app.ref} opened for review${access.limited ? ' (limited details)' : ''}`, entity: 'Application', entityId: String(app._id), appRef: app.ref, limited: access.limited });
+    await audit.record({ req, action: 'review.view', description: `${app.ref} opened for review${access.limited ? ' (name, NIDA and phone only)' : ''}`, entity: 'Application', entityId: String(app._id), appRef: app.ref, limited: access.limited });
     res.json({ success: true, data: await reviewView(req, app, access) });
   },
 

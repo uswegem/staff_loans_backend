@@ -30,7 +30,7 @@ const DisbursementController = {
 
   async confirm(req, res) {
     const data = await disbursements.confirm(req, req.params.id, req.body);
-    res.json({ success: true, message: `${data.ref} disbursed. Journey complete.`, data });
+    res.json({ success: true, message: `${data.ref} marked as disbursed.`, data });
   },
 
   /** RP-04 as CSV: the same builder as the Reports screen, so FR-55 holds here too. */

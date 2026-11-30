@@ -300,7 +300,7 @@ async function decide(req, app, body) {
       const lim = limited && next === 'credit';
       await notify.notifyUsers(
         actors.map((a) => a.userId),
-        { type: 'application.stage', text: `${app.ref} from ${applicantName} is waiting for your ${stageName(next)} review${lim ? ' (limited details)' : ''}${isFinalStage(app, next) && app.route === 'ceo' ? '. You give final approval on this route.' : ''}`, href: `/review/${app._id}`, entity: 'Application', entityId: String(app._id) },
+        { type: 'application.stage', text: `${app.ref} from ${applicantName} is waiting for your ${stageName(next)} review${lim ? ". You see the applicant's name, NIDA and phone number only" : ''}${isFinalStage(app, next) && app.route === 'ceo' ? '. You give final approval on this route.' : ''}`, href: `/review/${app._id}`, entity: 'Application', entityId: String(app._id) },
         { session }
       );
       await notify.notifyUsers([app.applicantUserId], { type: 'application.moved', text: `${app.ref} moved to ${stageName(next)} review.`, href: `/applications/${app._id}`, entity: 'Application', entityId: String(app._id) }, { session });
@@ -316,7 +316,7 @@ async function decide(req, app, body) {
       );
       await notify.notifyUsers(
         [app.applicantUserId],
-        { type: 'application.revised_terms', text: `${app.ref} is approved at revised terms: ${tzs(recommendedNow.amount)} over ${recommendedNow.tenor} months. Read and accept the revised agreement so OPS can disburse.`, href: `/accept/${app._id}`, entity: 'Application', entityId: String(app._id) },
+        { type: 'application.revised_terms', text: `${app.ref} is approved at revised terms: ${tzs(recommendedNow.amount)} over ${recommendedNow.tenor} months. Read and accept the revised agreement so the loan can be paid out.`, href: `/accept/${app._id}`, entity: 'Application', entityId: String(app._id) },
         { session }
       );
       outcome = 'revised';
@@ -325,14 +325,14 @@ async function decide(req, app, body) {
       const approvals = await approvalsFor(fresh, null, session);
       await Application.updateOne({ _id: app._id }, { $set: { finalApprovedAt: now } }, { session });
       await putInForce(req, fresh, agreement, { amount: agreement.terms.amount, tenor: agreement.terms.tenor }, now, session, approvals);
-      await notify.notifyUsers([app.applicantUserId], { type: 'application.approved', text: `${app.ref} is approved. Your signed agreement ${agreement.number} is now in force. People and Culture will book the loan and OPS will disburse it.`, href: `/applications/${app._id}`, entity: 'Application', entityId: String(app._id) }, { session });
+      await notify.notifyUsers([app.applicantUserId], { type: 'application.approved', text: `${app.ref} is approved. Your signed agreement ${agreement.number} is now in force. You will be told when the money is paid into your account.`, href: `/applications/${app._id}`, entity: 'Application', entityId: String(app._id) }, { session });
       await notifyOps(`${app.ref} has final approval. Ready to disburse.`, '/disburse', String(app._id), session);
       outcome = 'approved';
     }
 
     // D-116: a CEO cover decision reads "<name>, on behalf of the CEO (cover set by <officer>)",
     // and the CEO is told of each decision made on his behalf.
-    let behalf = actor.onBehalfOf ? ' on behalf of the stage holder' : '';
+    let behalf = actor.onBehalfOf ? ` for ${(await namesOf([actor.onBehalfOf])).get(String(actor.onBehalfOf))?.name || 'the reviewer they cover'}` : '';
     if (actor.cover) {
       const n = await namesOf([req.auth.user._id, actor.cover.setBy].filter(Boolean));
       behalf = `: ${coverText(n.get(String(req.auth.user._id))?.name, n.get(String(actor.cover.setBy))?.name)}`;
@@ -351,7 +351,7 @@ async function decide(req, app, body) {
         // D-113: a recommendation is audited as application.recommended.
         action: recommends ? 'application.recommended' : `review.${action}`,
         description: recommends
-          ? `${app.ref} recommended for ${action === 'recommend_approval' ? 'approval' : 'rejection'} by Credit Underwriting${comment ? `: ${comment}` : ''}${actor.onBehalfOf ? ' (on behalf of the stage holder)' : ''}`
+          ? `${app.ref} recommended for ${action === 'recommend_approval' ? 'approval' : 'rejection'} by Credit Underwriting${comment ? `: ${comment}` : ''}${actor.onBehalfOf ? behalf : ''}`
           : `${app.ref} ${action === 'approve' ? `approved by ${stageName(stage)}${outcome === 'approved' ? ' (final; agreement in force)' : outcome === 'revised' ? ' (final; revised terms to accept)' : ''}` : action === 'return' ? `returned by ${stageName(stage)} to ${returnTo === 'applicant' ? 'the applicant' : stageName(returnTo)}: ${storedComment}` : `rejected by ${stageName(stage)}`}${against}${behalf}`,
         entity: 'Application',
         entityId: String(app._id),

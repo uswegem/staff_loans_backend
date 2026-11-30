@@ -38,7 +38,7 @@ async function creditManager() {
 describe('Credit Underwriting (D-113)', () => {
   it('the stage, its status and the three roles', () => {
     expect(STAGES.credit.label).toBe('Credit Underwriting');
-    expect(STATUS.pending_credit).toBe('Pending Credit Underwriting');
+    expect(STATUS.pending_credit).toBe('With Credit Underwriting');
     expect(describeRoute(ROUTES.nonmgmt)).toMatch(/^Credit Underwriting, then /);
     for (const code of ['credit_analyst', 'credit_manager', 'head_credit']) expect(perms(code)).toContain('review.credit');
     expect(perms('credit_manager')).toEqual(perms('credit_analyst'));

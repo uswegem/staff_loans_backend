@@ -35,7 +35,7 @@ async function capCheck(app, terms, now = new Date()) {
     combined,
     instalment,
     code: 'AFFORDABILITY_EXCEEDED',
-    message: `The instalment of ${tzs(instalment)} no longer fits Room: ${pricing.affordabilityBps / 100}% of Net Pay is ${tzs(combined.cap)}, less ${tzs(combined.payslipDeductions)} of staff loan deductions on the payslip and ${tzs(combined.slasNotOnPayslip)} of Staff Loans loans not yet on it, leaving ${tzs(combined.available)}.`,
+    message: `The instalment of ${tzs(instalment)} is now more than the ${tzs(combined.available)} a month available: ${pricing.affordabilityBps / 100}% of Net Pay is ${tzs(combined.cap)}, less ${tzs(combined.payslipDeductions)} of staff loan deductions on the payslip and ${tzs(combined.slasNotOnPayslip)} of loans in this system not yet on it.`,
   };
 }
 

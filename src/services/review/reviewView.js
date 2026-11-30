@@ -33,8 +33,8 @@ const MASKED = '********';
 /** The bureau report files: crb.fileIds, or the single fileId kept before D-105. */
 const crbIdsOf = (app) => (app.crb?.fileIds?.length ? app.crb.fileIds : app.crb?.fileId ? [app.crb.fileId] : []).map(String);
 const stageName = (k) => (k ? STAGES[k].short || STAGES[k].label : null);
-/** A decision's stage, naming who acted at a stage several roles share: "People and Culture (P&C Manager)". */
-const decisionStage = (d) => (d.stage && STAGES[d.stage]?.permissions.length > 1 && PERMISSION_ROLE[d.details?.permission] ? `${stageName(d.stage)} (${PERMISSION_ROLE[d.details.permission]})` : stageName(d.stage));
+/** A decision's stage; at a stage several roles share, the role that acted ("People and Culture Manager"). */
+const decisionStage = (d) => (d.stage && STAGES[d.stage]?.permissions.length > 1 && PERMISSION_ROLE[d.details?.permission] ? PERMISSION_ROLE[d.details.permission] : stageName(d.stage));
 
 async function namesOf(ids) {
   const users = await User.find({ _id: { $in: ids.filter(Boolean) } }).select('staffId staffNo').lean();
