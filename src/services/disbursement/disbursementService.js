@@ -25,6 +25,7 @@ const rules = require('../applications/rules');
 const { capCheck } = require('../applications/capCheck');
 const { fullName, namesOf } = require('../review/reviewView');
 const { coverText } = require('../review/coverText');
+const { settlementOf } = require('../applications/insuranceRefund');
 const { withTransaction } = require('../../config/db');
 const { localDay, localMidnight } = require('../../utils/dates');
 const { STATUS, APPROVED_LOAN } = require('../../constants/statuses');
@@ -177,13 +178,32 @@ async function detail(req, id) {
     creditTo: staff.bank || null,
     staff: { ...row(app.toObject(), maps, settings).staff, mobile: staff.personal?.mobile },
     // D-101: the payslip deduction topped up, and the SLAS loan it settles when there is one.
-    topUp: app.topUp?.on ? { loanRef: app.topUp.loanRef || null, payslipLine: app.topUp.payslipLine?.label ? app.topUp.payslipLine : null, outstanding: app.topUp.outstanding ?? null } : null,
+    // D-117: outstanding, less the unused insurance fixed at signing, the settlement, and what is credited.
+    topUp: app.topUp?.on ? topUpBlock(app, ag) : null,
     // D-112: disbursed on or after the date of final approval.
     earliestDate: localDay(finalApprovalOf(app)),
     today: localDay(),
     schedule: app.schedule || [],
     scheduleBasis: app.scheduleBasis,
     ...(await actionsFor(req, app)),
+  };
+}
+
+/** D-117: the top-up block of the Disbursement dialog. */
+function topUpBlock(app, ag) {
+  const settled = settlementOf(app);
+  const fees = (ag?.terms?.processingFee || 0) + (ag?.terms?.insuranceFee || 0);
+  const amount = app.approved?.amount;
+  return {
+    loanRef: app.topUp.loanRef || null,
+    payslipLine: app.topUp.payslipLine?.label ? app.topUp.payslipLine : null,
+    outstanding: settled.confirmed ? settled.gross : null, // null until OPS confirms it
+    insuranceRefund: settled.refund,
+    settlement: settled.net,
+    fees,
+    net: amount != null ? amount - fees - (settled.net || 0) : null,
+    preSlas: settled.preSlas,
+    insuranceNote: settled.note,
   };
 }
 
@@ -299,7 +319,9 @@ async function summary(req, id) {
   const terms = ag?.terms || {};
   const fees = (terms.processingFee || 0) + (terms.insuranceFee || 0);
   const amount = app.approved?.amount;
-  const settlement = app.topUp?.outstanding ?? app.topUp?.payslipLine?.amount ?? null;
+  // D-117: settlement = the balance settled less the unused insurance fixed at signing.
+  const settled = settlementOf(app);
+  const settlement = settled?.net ?? null;
   const at = new Date();
   const pdf = await summaryPdf({
     language,
@@ -327,7 +349,7 @@ async function summary(req, id) {
       lastDue: app.schedule?.at(-1)?.due,
       payslipLabel: version?.payslipLabel || null,
     },
-    topUp: app.topUp?.on ? { clears: [app.topUp.loanRef, app.topUp.payslipLine?.label].filter(Boolean).join(', ') || null, settlement, fees, net: amount != null ? amount - fees - (settlement || 0) : null } : null,
+    topUp: app.topUp?.on ? { clears: [app.topUp.loanRef, app.topUp.payslipLine?.label].filter(Boolean).join(', ') || null, outstanding: settled.confirmed ? settled.gross : null, insuranceRefund: settled.refund, settlement, fees, net: amount != null ? amount - fees - (settlement || 0) : null, note: settled.note ? tr(settled.note) : null } : null,
     approvals: decisions.map((d) => ({ stage: tr(decisionStage(d) || stageName(d.stage)), name: d.details?.cover ? coverText(nameOf(d.actorId), nameOf(d.details.cover.setBy), language) : nameOf(d.actorId), action: d.action, against: !!d.details?.againstRecommendation, at: d.at })),
     booking: app.booking?.loanAccountNumber ? { loanAccountNumber: app.booking.loanAccountNumber, date: app.booking.date, by: nameOf(app.booking.bookedBy), note: app.booking.note } : null,
     disbursement: app.disbursement?.date ? { date: app.disbursement.date, transactionRef: app.disbursement.transactionRef, comment: app.disbursement.comment, by: nameOf(app.disbursement.confirmedBy) } : null,

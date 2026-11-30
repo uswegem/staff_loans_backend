@@ -17,7 +17,7 @@ const pricingSchema = new mongoose.Schema(
     interestBps: { type: Number, required: true }, // a year, reducing balance (BR-14)
     processingFeeBps: { type: Number, required: true }, // new loan (BR-15)
     processingFeeTopUpBps: { type: Number, required: true },
-    insuranceBps: { type: Number, required: true }, // a year, pro-rata, one-off
+    insuranceBps: { type: Number, required: true }, // one-off, of the loan amount, 12 months' cover (D-117)
     affordabilityBps: { type: Number, required: true }, // instalment limit, of adjusted net pay
     pensionBps: { type: Number, required: true }, // of basic salary
     instalmentRounding: { type: Number, required: true, default: 100 }, // round up to (TZS)

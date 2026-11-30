@@ -675,4 +675,7 @@ module.exports = [
   ['COVER_APPROVED_CEO', '{a} was approved on your behalf by {b} (CEO cover).', '{a} limeidhinishwa kwa niaba yako na {b} (ukaimu wa Mkurugenzi Mtendaji).'],
   ['COVER_RETURNED_CEO', '{a} was returned on your behalf by {b} (CEO cover).', '{a} limerudishwa kwa niaba yako na {b} (ukaimu wa Mkurugenzi Mtendaji).'],
   ['COVER_REJECTED_CEO', '{a} was rejected on your behalf by {b} (CEO cover).', '{a} limekataliwa kwa niaba yako na {b} (ukaimu wa Mkurugenzi Mtendaji).'],
+  // ---------- D-117: one-off insurance, unused insurance on a top-up ----------
+  ['TOPUP_PRE_SLAS_INSURANCE_NOTE', 'Unused insurance on the previous loan is not deducted here; the amount will be adjusted to include it when the loan is booked on the core banking system.', 'Bima ambayo haijatumika kwenye mkopo wa awali haijatolewa hapa; kiasi kitarekebishwa kujumuisha bima hiyo wakati mkopo unaposajiliwa kwenye mfumo mkuu wa benki (CBS).'],
+  ['UNUSED_INSURANCE_REFUNDED', 'Unused insurance refunded', 'Bima ambayo haijatumika iliyorejeshwa'],
 ];

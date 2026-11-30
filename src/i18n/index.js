@@ -131,7 +131,7 @@ function translate(text, lang, { log = true } = {}) {
 const langOf = (req) => (/^sw\b/i.test(req.get?.('Accept-Language') || '') ? 'sw' : 'en');
 
 const LIST_KEYS = new Set(['reasons', 'problems', 'warnings', 'eligibility', 'checks', 'flags', 'messages', 'blockers', 'applyBlockers']);
-const TEXT_KEYS = new Set(['message', 'reason', 'why', 'hint']);
+const TEXT_KEYS = new Set(['message', 'reason', 'why', 'hint', 'insuranceNote']); // insuranceNote: D-117
 
 /** Translates the message fields of a response body in place, at any depth. */
 function translateBody(body, lang, depth = 0) {

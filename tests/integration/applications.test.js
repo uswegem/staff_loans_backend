@@ -129,7 +129,7 @@ describe('live checks (BR-03 to BR-06, BR-14, BR-15)', () => {
   it('the worked example passes with the prototype figures', async () => {
     const neema = await signIn('LFB0412');
     const { res } = await draft(neema, PL(), NEEMA_TERMS);
-    expect(res.body.data.quote).toMatchObject({ instalment: 136900, maxInstalment: 668750, totalInterest: 428351, processingFee: 45000, insuranceFee: 81000, pass: true });
+    expect(res.body.data.quote).toMatchObject({ instalment: 136900, maxInstalment: 668750, totalInterest: 428351, processingFee: 45000, insuranceFee: 27000, pass: true });
     expect(res.body.data.checks.canSubmit).toBe(true);
   });
 
@@ -312,7 +312,7 @@ describe('agreement preview (FR-33, BRD 8)', () => {
     expect(row('Awamu ya kila mwezi')).toBe('Tshs 136,900');
     expect(row('Muda')).toBe('miezi 36');
     expect(res.body.data.blocks.filter((b) => b.type === 'clause').map((b) => b.number).slice(0, 3)).toEqual(['1.1', '1.2', '1.3']);
-    expect(res.body.data.terms).toMatchObject({ instalment: 136900, fees: 126000, totalRepayable: 4928351 });
+    expect(res.body.data.terms).toMatchObject({ instalment: 136900, fees: 72000, totalRepayable: 4928351 });
     expect(res.body.data.template).toMatchObject({ version: TEMPLATE_VERSION, sample: true });
   });
 

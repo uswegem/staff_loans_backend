@@ -23,6 +23,7 @@ const agreementSchema = new Schema(
       interestBps: Number,
       processingFee: Number,
       insuranceFee: Number,
+      insuranceRefund: Number, // D-117: unused insurance of the SLAS loan a top-up settles
       totalInterest: Number,
       totalRepayable: Number,
       firstDueDate: String,

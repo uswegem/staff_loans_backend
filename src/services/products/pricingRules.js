@@ -6,7 +6,7 @@ const PRICING_FIELDS = [
   ['interestBps', 'Interest a year (basis points)'],
   ['processingFeeBps', 'Processing fee, new loan (basis points)'],
   ['processingFeeTopUpBps', 'Processing fee, top-up (basis points)'],
-  ['insuranceBps', 'Insurance a year (basis points)'],
+  ['insuranceBps', "Insurance (one-off, % of loan amount, 12 months' cover), basis points"],
   ['affordabilityBps', 'Instalment limit, of adjusted net pay (basis points)'],
   ['pensionBps', 'Pension, of basic salary (basis points)'],
   ['instalmentRounding', 'Instalment rounded up to (TZS)'],

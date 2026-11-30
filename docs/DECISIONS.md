@@ -330,3 +330,52 @@ and `delegation.ceo_cover_end`.
 
 Standard delegations are unchanged: a delegation the CEO or the Head of People and Culture
 gives keeps the full view, and a delegator is still replaced by their delegate.
+
+## D-117 – Insurance is a one-off premium; a top-up refunds the unused premium of the SLAS loan it settles (Nov 2026)
+
+Business rule from the Head of Operations, 30 November 2026. Replaces the pro-rata premium of
+BR-15 (decision 20).
+
+**Premium.** Insurance is `insuranceBps` of the loan amount, charged once at disbursement and
+covering the 12 months from the disbursement date. There is no renewal, whatever the tenor:
+`insuranceFee = round(amount × insuranceBps / 10,000)` (`loanCalculator.insurancePremium`).
+The rate itself is pricing: a change (for example 0.55% to 0.60%) goes through Products →
+Pricing, maker and checker, not code.
+
+**Unused insurance on a top-up.** A top-up of a SLAS loan that has been disbursed credits the
+unused part of that loan's premium by reducing the settlement balance:
+monthsUsed = whole calendar months from its disbursement date to the day the refund is fixed
+(rounded down, East Africa dates; 31 January to 28 February is 0, to 1 March is 1);
+monthsLeft = max(0, 12 − monthsUsed); refund = round(premium × monthsLeft / 12). The premium is
+the old loan's in-force agreement `terms.insuranceFee`.
+
+The refund is fixed when the agreement is generated for signing (and again for a revised
+agreement), stored in `app.topUp.insuranceRefund = { amount, premium, disbursedOn, monthsLeft,
+asOf }` and in `Agreement.terms.insuranceRefund`. Disbursement uses the stored figure and never
+recomputes it, however long approval takes. Before signing, the apply summary shows an
+estimate from today ("estimate; fixed when you sign").
+
+The settlement used everywhere (agreement, Disbursement dialog, net to credit, Loan Summary PDF)
+is the balance settled (`topUp.outstanding`, or the payslip line until OPS confirms it) less the
+refund, never below 0. The disbursed loans register (RP-04) and its exports gain "Unused
+insurance refunded".
+
+**Before SLAS.** A top-up of a loan with no SLAS record (payslip line only) has a refund of 0
+and shows, in English and Swahili, on the apply summary, the review screens, the Disbursement
+dialog and the Loan Summary: "Unused insurance on the previous loan is not deducted here; the
+amount will be adjusted to include it when the loan is booked on the core banking system."
+
+**Agreements.** New English versions 2026.12i (Staff Personal Loan) and 2026.12j (Staff Car
+Loan) read "Insurance premium | <fee> (<rate> of the loan amount, paid once, covering 12 months
+from disbursement)" and, for a top-up, "Settlement of previous loan", "Less unused insurance",
+"Settlement payable" and the note before SLAS. Rows that do not apply are left out. They are
+loaded as drafts for Legal (`npm run agreements:draft -- --by <legal officer>`): the Head of
+Legal approves them and each product is changed to use its version through maker and checker.
+The versions in force (2026.12e, 2026.12f) are not changed: until then new agreements keep
+their wording ("<rate> a year for <tenor> months") with the new one-off figure. Legal is asked
+to look at the car loan's salary deduction clause, which still speaks of deducting the annual
+insurance premium on each pay date.
+
+**Existing data.** Signed agreements and disbursed loans are not changed. Applications not yet
+signed get the new calculation. Applications signed but not disbursed keep their signed fees
+and have no refund (no stored refund is 0).

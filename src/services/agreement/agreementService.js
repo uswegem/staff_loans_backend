@@ -54,6 +54,36 @@ function values(input, templateVersion, language = 'sw') {
   return language === 'en' ? enValues(input, templateVersion) : swValues(input, templateVersion);
 }
 
+/**
+ * D-117: the top-up rows of the Loan Details. topUp.insuranceRefund is the refund fixed for
+ * this agreement ({ amount, slas }); the balance settled is known only when OPS has confirmed
+ * it, so until then the rows say how it is worked out. null leaves a row out (not a top-up).
+ */
+function topUpValues(topUp, money, words) {
+  if (!topUp?.on) return { settlementGross: null, insuranceRefund: null, settlement: null, topUpInsuranceNote: null };
+  const r = topUp.insuranceRefund || { amount: 0, slas: !!topUp.applicationId };
+  const gross = topUp.outstanding ?? null;
+  return {
+    settlementGross: gross != null ? money(gross) : words.gross,
+    insuranceRefund: money(r.amount || 0),
+    settlement: gross != null ? money(Math.max(0, gross - (r.amount || 0))) : r.slas ? words.netSlas : words.netPreSlas,
+    topUpInsuranceNote: r.slas ? null : words.note,
+  };
+}
+
+const SW_TOPUP = {
+  gross: 'salio la mkopo wa awali siku ya kutoa mkopo, kama litakavyothibitishwa na Benki',
+  netSlas: 'salio hilo ukiondoa bima ambayo haijatumika iliyoonyeshwa hapo juu',
+  netPreSlas: 'salio hilo',
+  note: 'Bima ambayo haijatumika kwenye mkopo wa awali haijatolewa hapa; kiasi kitarekebishwa kujumuisha bima hiyo wakati mkopo unaposajiliwa kwenye mfumo mkuu wa benki (CBS).',
+};
+const EN_TOPUP = {
+  gross: 'the balance of the previous loan on the disbursement date, as confirmed by the Bank',
+  netSlas: 'that balance less the unused insurance above',
+  netPreSlas: 'that balance',
+  note: 'Unused insurance on the previous loan is not deducted here; the amount will be adjusted to include it when the loan is booked on the core banking system.',
+};
+
 function swValues(input, templateVersion) {
   const { staff, quote: q, amount, tenor, topUp } = input;
   const revised = input.kind === 'revised';
@@ -88,6 +118,7 @@ function swValues(input, templateVersion) {
     totalRepayable: sw.tshs(q.totalRepayable),
     firstDueDate: sw.dateSw(q.firstDueDate),
     repaymentMethod: 'Makato ya mshahara', // salary deduction only (D-84)
+    ...topUpValues(topUp, sw.tshs, SW_TOPUP),
   };
   v.requestClause = sentence(
     revised
@@ -138,6 +169,7 @@ function enValues(input, templateVersion) {
     totalRepayable: en.tzs(q.totalRepayable),
     firstDueDate: en.dateEn(q.firstDueDate),
     repaymentMethod: 'Salary deduction', // salary deduction only (D-84)
+    ...topUpValues(topUp, en.tzs, EN_TOPUP),
   };
   v.requestClause = sentence(
     revised

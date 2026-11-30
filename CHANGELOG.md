@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased – one-off insurance; unused insurance on a top-up (D-117)
+
+- Insurance is one premium of `insuranceBps` of the loan amount, covering 12 months from disbursement, whatever the tenor (was pro-rata over the tenor). New calculator helpers `insurancePremium`, `wholeMonthsBetween`, `unusedInsurance` (synced to the web app).
+- A top-up of a disbursed SLAS loan credits its unused premium against the settlement. Fixed when the agreement is generated for signing (and for a revised agreement): `topUp.insuranceRefund` on the application and `terms.insuranceRefund` on the agreement. Disbursement uses the stored figure.
+- `GET /applications/:id` and `GET /review/:id` give `topUpSettlement` (outstanding, insuranceRefund, settlement, estimate, preSlas, insuranceNote). The agreement preview gives `topUp`. The Disbursement detail's `topUp` adds outstanding, insuranceRefund, settlement, fees, net and insuranceNote. `insuranceNote` is translated for Swahili requests.
+- A top-up of a loan from before SLAS: refund 0 and the note, also in the Loan Summary PDF, which now shows outstanding, less unused insurance, settlement, fees and net.
+- RP-04 disbursed loans register and its exports: "Unused insurance refunded".
+- New agreement versions 2026.12i and 2026.12j (insurance row and top-up rows) and `npm run agreements:draft` to load them as drafts for Legal. The versions in force are unchanged.
+- Pricing label: "Insurance (one-off, % of loan amount, 12 months' cover)".
+
 ## Unreleased – CEO cover (D-116)
 
 Run `npm run upgrade:2026-12d` (dry run) and then `npm run upgrade:2026-12d -- --apply`.

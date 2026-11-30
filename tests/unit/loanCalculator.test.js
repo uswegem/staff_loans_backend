@@ -18,7 +18,7 @@ describe('payslip and limit (D-78, D-87)', () => {
     expect(q.totalInterest).toBe(428351);
     expect(q.totalRepayable).toBe(4928351);
     expect(q.processingFee).toBe(45000);
-    expect(q.insuranceFee).toBe(81000);
+    expect(q.insuranceFee).toBe(27000); // D-117: 0.60% of 4,500,000, once
     expect(q.pass).toBe(true);
   });
 
@@ -123,11 +123,29 @@ describe('instalment and fees (BR-14, BR-15)', () => {
     expect(calc.instalment(1200000, 12, 0, 100)).toBe(100000);
   });
 
-  it.each([
-    [10000000, 36, 180000],
-    [10000000, 18, 90000],
-  ])('insurance on %i over %i months is %i (BR-15, decision 20)', (amount, tenor, fee) => {
-    expect(calc.quote({ amount, tenor, pay: neema, pricing: PRICING }).insuranceFee).toBe(fee);
+  // D-117: one premium of insuranceBps of the amount, whatever the tenor (12 months' cover).
+  it.each([6, 12, 36, 60])('insurance on 10,000,000 at 60 bps over %i months is 60,000 (D-117)', (tenor) => {
+    expect(calc.quote({ amount: 10000000, tenor, pay: neema, pricing: { ...PRICING, insuranceBps: 60 } }).insuranceFee).toBe(60000);
+  });
+
+  describe('unused insurance (D-117)', () => {
+    const u = (disbursedOn, asOf, premium = 60000) => calc.unusedInsurance({ premium, disbursedOn, asOf });
+    it('7 months used leaves 5/12', () => expect(u('2026-04-15', '2026-11-30')).toEqual({ amount: 25000, monthsUsed: 7, monthsLeft: 5 }));
+    it('12 months or more leaves nothing', () => {
+      expect(u('2025-11-30', '2026-11-30').amount).toBe(0);
+      expect(u('2024-01-10', '2026-11-30')).toEqual({ amount: 0, monthsUsed: 34, monthsLeft: 0 });
+    });
+    it('the same day leaves the full premium', () => expect(u('2026-11-30', '2026-11-30')).toEqual({ amount: 60000, monthsUsed: 0, monthsLeft: 12 }));
+    it('counts whole calendar months at month ends', () => {
+      expect(calc.wholeMonthsBetween('2026-01-31', '2026-02-28')).toBe(0);
+      expect(calc.wholeMonthsBetween('2026-01-31', '2026-03-01')).toBe(1);
+      expect(calc.wholeMonthsBetween('2026-01-15', '2026-02-15')).toBe(1);
+      expect(calc.wholeMonthsBetween('2026-01-15', '2026-02-14')).toBe(0);
+    });
+    it('nothing without a premium or a disbursement date', () => {
+      expect(u(null, '2026-11-30').amount).toBe(0);
+      expect(u('2026-11-01', '2026-11-30', 0).amount).toBe(0);
+    });
   });
 
   it('flags an instalment above the limit (BR-06)', () => {

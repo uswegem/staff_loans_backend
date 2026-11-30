@@ -275,7 +275,7 @@ const SUMMARY_TEXT = {
     name: 'Full name', staffNo: 'Staff number', title_: 'Title', station: 'Branch or station', mobile: 'Mobile', account: 'Account to credit',
     amount: 'Loan amount', tenor: 'Tenor', months: (n) => `${n} months`, rate: 'Interest rate', rateValue: (r) => `${r} per annum, on the reducing balance`, instalment: 'Monthly instalment',
     totalRepayable: 'Total amount repayable', totalInterest: 'Total interest', firstDue: 'First repayment', lastDue: 'Last repayment', payslipLabel: 'Payslip deduction label',
-    clears: 'Loan being cleared', settlement: 'Settlement amount', fees: 'Fees deducted', net: 'Net amount to credit',
+    clears: 'Loan being cleared', outstanding: 'Outstanding balance', refund: 'Less unused insurance', settlement: 'Settlement amount', fees: 'Fees deducted', net: 'Net amount to credit', topUpNote: 'Note',
     stage: 'Stage', approver: 'Approver', decision: 'Decision', date: 'Date', decisions: { approve: 'Approved', return: 'Returned', reject: 'Rejected', recommend_approval: 'Recommended approval', recommend_rejection: 'Recommended rejection' },
     against: (x) => `${x}, against recommendation`,
     loanAccount: 'Core banking loan account', bookingDate: 'Booking date', bookedBy: 'Booked by', note: 'Note',
@@ -289,7 +289,7 @@ const SUMMARY_TEXT = {
     name: 'Jina kamili', staffNo: 'Namba ya mfanyakazi', title_: 'Cheo', station: 'Tawi au kituo', mobile: 'Simu', account: 'Akaunti ya kuweka fedha',
     amount: 'Kiasi cha mkopo', tenor: 'Muda', months: (n) => `miezi ${n}`, rate: 'Riba', rateValue: (r) => `${r} kwa mwaka, kwa salio linalopungua`, instalment: 'Awamu ya kila mwezi',
     totalRepayable: 'Jumla ya kulipa', totalInterest: 'Jumla ya riba', firstDue: 'Rejesho la kwanza', lastDue: 'Rejesho la mwisho', payslipLabel: 'Jina la makato kwenye hati ya mshahara',
-    clears: 'Mkopo unaolipwa', settlement: 'Kiasi cha kumaliza mkopo', fees: 'Ada zinazokatwa', net: 'Kiasi halisi cha kuweka',
+    clears: 'Mkopo unaolipwa', outstanding: 'Salio la mkopo', refund: 'Ukiondoa bima ambayo haijatumika', settlement: 'Kiasi cha kumaliza mkopo', fees: 'Ada zinazokatwa', net: 'Kiasi halisi cha kuweka', topUpNote: 'Maelezo',
     stage: 'Hatua', approver: 'Mwidhinishaji', decision: 'Uamuzi', date: 'Tarehe', decisions: { approve: 'Imeidhinishwa', return: 'Imerudishwa', reject: 'Imekataliwa', recommend_approval: 'Imependekezwa kuidhinishwa', recommend_rejection: 'Imependekezwa kukataliwa' },
     against: (x) => `${x} kinyume na pendekezo`,
     loanAccount: 'Akaunti ya mkopo kwenye mfumo mkuu wa benki', bookingDate: 'Tarehe ya usajili', bookedBy: 'Imesajiliwa na', note: 'Maelezo',
@@ -303,7 +303,7 @@ const SUMMARY_TEXT = {
  * The Loan Summary for Disbursement (D-112): one page on the letterhead, in the agreement's
  * language. s: { language, ref, agreementNumber, product, statusLabel, finalApproval: { at, by },
  * staff: { name, staffNo, title, station, mobile, account }, terms: { amount, tenor, rate, instalment,
- * totalRepayable, totalInterest, firstDue, lastDue, payslipLabel }, topUp?: { clears, settlement, fees, net },
+ * totalRepayable, totalInterest, firstDue, lastDue, payslipLabel }, topUp?: { clears, outstanding, insuranceRefund, settlement, fees, net, note },
  * approvals: [{ stage, name, action, at }], booking? (recorded before D-112), disbursement?, generatedBy, at }.
  * No repayment schedule (on request, D-110), no bureau report, no payslip figures.
  */
@@ -350,7 +350,16 @@ async function summaryPdf(s) {
   ]);
   if (s.topUp) {
     section(S.topUp);
-    rows([[S.clears, s.topUp.clears], [S.settlement, tzs(s.topUp.settlement)], [S.fees, tzs(s.topUp.fees)], [S.net, tzs(s.topUp.net)]]);
+    // D-117: the balance, less the unused insurance of the SLAS loan settled, then the settlement.
+    rows([
+      [S.clears, s.topUp.clears],
+      ...(s.topUp.outstanding != null ? [[S.outstanding, tzs(s.topUp.outstanding)]] : []),
+      [S.refund, tzs(s.topUp.insuranceRefund || 0)],
+      [S.settlement, tzs(s.topUp.settlement)],
+      [S.fees, tzs(s.topUp.fees)],
+      [S.net, tzs(s.topUp.net)],
+      ...(s.topUp.note ? [[S.topUpNote, s.topUp.note]] : []),
+    ]);
   }
   section(S.approvals);
   // D-113: Credit Underwriting's recommendation, and a decision against it, are named.

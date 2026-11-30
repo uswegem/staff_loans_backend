@@ -15,7 +15,7 @@
 //
 // Worked example (Neema Mushi, basic 1,850,000, no other SLAS loans, TZS 4,500,000 over
 // 36 months): pension 185,000; PAYE 327,500; net 1,337,500; cap 668,750; instalment
-// 136,900; total interest 428,351; processing 45,000; insurance 81,000.
+// 136,900; total interest 428,351; processing 45,000; insurance 27,000 (0.60% once, D-117).
 
 const BPS = 10000;
 
@@ -168,6 +168,31 @@ function schedule(principal, months, interestBps, rounding, firstDue) {
   return rows;
 }
 
+/** D-117: the one-off insurance premium: insuranceBps of the loan amount, whatever the tenor. */
+function insurancePremium(amount, insuranceBps) {
+  return Math.round(((amount || 0) * (insuranceBps || 0)) / BPS);
+}
+
+/** Whole calendar months from one 'YYYY-MM-DD' day to another, rounded down (31 Jan to 28 Feb is 0). */
+function wholeMonthsBetween(fromDay, toDay) {
+  const [y1, m1, d1] = fromDay.split('-').map(Number);
+  const [y2, m2, d2] = toDay.split('-').map(Number);
+  const months = (y2 - y1) * 12 + (m2 - m1) - (d2 < d1 ? 1 : 0);
+  return Math.max(0, months);
+}
+
+/**
+ * D-117: the unused part of a one-off premium covering 12 months from disbursement, on a
+ * day ('YYYY-MM-DD', East Africa time): premium × months left / 12, months used rounded down.
+ * Returns { amount, monthsUsed, monthsLeft }.
+ */
+function unusedInsurance({ premium, disbursedOn, asOf }) {
+  if (!premium || !disbursedOn || !asOf) return { amount: 0, monthsUsed: null, monthsLeft: 0 };
+  const monthsUsed = wholeMonthsBetween(disbursedOn, asOf);
+  const monthsLeft = Math.max(0, 12 - monthsUsed);
+  return { amount: Math.round((premium * monthsLeft) / 12), monthsUsed, monthsLeft };
+}
+
 /**
  * Full quote (BR-14, BR-15, D-78, D-101). existing: roomInputs(...). A top-up also
  * changes the processing fee rate.
@@ -186,7 +211,9 @@ function quote({ amount, tenor, topUp = false, pay, existing = {}, pricing, star
   const rows = amount && tenor && first ? schedule(amount, tenor, pricing.interestBps, pricing.instalmentRounding, first) : [];
   const totalInterest = rows.reduce((s, r) => s + r.interest, 0);
   const processingFee = Math.round((amount * (topUp ? pricing.processingFeeTopUpBps : pricing.processingFeeBps)) / BPS);
-  const insuranceFee = Math.round((amount * pricing.insuranceBps * tenor) / (BPS * 12));
+  // D-117: one premium, a percentage of the amount, charged once at disbursement and covering
+  // the 12 months from it, whatever the tenor.
+  const insuranceFee = insurancePremium(amount, pricing.insuranceBps);
   return {
     payslip: ps,
     combined,
@@ -215,4 +242,4 @@ function quote({ amount, tenor, topUp = false, pay, existing = {}, pricing, star
   };
 }
 
-module.exports = { paye, payslip, maxInstalmentFor, roomInputs, combinedCap, maxAmount, instalment, schedule, quote, addMonthsToDay, addDaysToDay, firstDueDate, retirementCutoff, instalmentsBefore };
+module.exports = { paye, payslip, maxInstalmentFor, roomInputs, combinedCap, maxAmount, instalment, schedule, quote, addMonthsToDay, addDaysToDay, firstDueDate, retirementCutoff, instalmentsBefore, insurancePremium, wholeMonthsBetween, unusedInsurance };
